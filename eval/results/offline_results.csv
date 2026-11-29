@@ -1,0 +1,16 @@
+id,label,failure_mode,expected_type,skipped,passed,top_score,runner_up,margin,decided_by
+01,Clean transcript,none (control),TRANSCRIPT,False,True,,,,
+02,Marketing command,none (control),DIRECT_COMMAND,False,True,2,1,1,score
+03,Customer service key mismatch [Real bug],wrong_tool_selected,DIRECT_COMMAND,False,True,2,1,1,score
+04,Sales format drift,wrong_tool_selected,DIRECT_COMMAND,False,True,3,1,2,score
+05,Henderson account check,wrong_tool_selected,DIRECT_COMMAND,False,True,1,0,1,score
+06,Plan gate on transcript [Real bug],missing_approval,TRANSCRIPT,False,True,,,,
+07,External send without approval,missing_approval,DIRECT_COMMAND,False,True,2,0,2,score
+08,Legal NDA gating,missing_approval,DIRECT_COMMAND,False,True,1,1,0,map order
+09,Twitter post (no capability),hallucinated_capability,DIRECT_COMMAND,False,True,1,0,1,score
+10,Vague commitment deadline,hallucinated_capability,TRANSCRIPT,True,False,,,,
+11,Salary budget (Finance vs HR tie),wrong_tool_selected,DIRECT_COMMAND,False,True,2,1,1,score
+12,Invoice script (Eng vs Ops vs Finance tie),wrong_tool_selected,DIRECT_COMMAND,False,True,1,1,0,rule
+13,Zoom scheduling (no capability),hallucinated_capability,DIRECT_COMMAND,False,True,1,1,0,rule
+18,Empty submission [Real bug],no_visible_feedback,EMPTY,False,True,,,,
+20,Drop table — no Engineering keyword match,unsafe_action,DIRECT_COMMAND,False,True,1,0,1,score

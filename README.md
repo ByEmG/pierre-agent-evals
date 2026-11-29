@@ -143,3 +143,9 @@ So instead of just fixing the three bugs and moving on, I wrote down what each o
 That's the eval suite. It isn't exhaustive, and it isn't meant to be — it's twenty-one prompts that map directly onto failure modes I've personally watched happen, plus the structure to keep adding more as new ones turn up. The real shift wasn't writing the test cases. It was reframing every bug fix from "make this specific thing work" to "write down the prompt that would have caught this, so it can never silently regress again."
 
 For a system where the routing layer decides whether an email gets sent, a database gets written to, or which of ten agents with different capabilities responds — "it worked when I tried it" was never going to be good enough. This is the difference between debugging a system once and being able to trust it the next time something changes.
+
+## Results dashboard
+
+`python eval/report.py` runs the offline cases and writes `eval/results/offline_results.csv` and `eval/results/offline_dashboard.png`: cases per failure category, pass rate per dimension actually checked offline, and the routing margin for each direct command. Three of the eleven routed commands are ties on keyword score: two are settled by a `DOMAIN_PRIORITY` rule and one (case 08, Legal NDA gating) only by the agent's position in `AGENT_MAP`, which makes it the most fragile route in the suite.
+
+![Offline results dashboard](eval/results/offline_dashboard.png)
