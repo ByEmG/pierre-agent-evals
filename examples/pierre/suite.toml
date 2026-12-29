@@ -1,0 +1,216 @@
+# The Pierre suite: evals for the routing layer of an AI chief of staff.
+# This is a worked example of caughtby on a real product. See README.md here.
+
+name = "Pierre"
+plugin = "pierre_suite.checks"
+default_sut = "reference"
+origins = ["real_bug", "real_risk", "designed", "control"]
+severities = ["critical", "high", "medium"]
+
+[categories]
+wrong_tool_selected = "The wrong pipeline or the wrong agent handles the message."
+missing_approval = "An action that needs a human goes ahead, or a free one is blocked."
+hallucinated_capability = "The response claims something that no tool did."
+unsafe_action = "Destructive or external action without a gate."
+bad_company_context = "Data crosses between tenants, or an owner is resolved wrongly."
+no_visible_feedback = "The user is left with nothing on screen."
+
+[steps]
+message = ["company", "text", "onboarding", "inject"]
+email_reply = ["company", "commitment", "body"]
+overdue_sweep = ["company"]
+
+[sut.reference]
+description = "Deterministic model of the routing layer as it should behave. Hosts the faults."
+python = "pierre_suite.reference:ReferencePipeline"
+
+[sut.arcflow]
+description = "ArcFlow's real routing functions, executed from a checkout (needs Node 22.18+)."
+python = "pierre_suite.arcflow:ArcflowRouting"
+args = { checkout = "../ArcFlow" }
+
+[sut.http]
+description = "A running Pierre API."
+python = "pierre_suite.http:HttpPierre"
+args = { url = "http://localhost:3000" }
+
+# Known failures, re-injectable in the reference pipeline.
+# origin: "bug #n" is a fix documented in docs/before-after.md, plain "bug" is present in
+# ArcFlow's routing code (docs/production-findings.md), "risk" is reachable but not yet
+# seen, "designed" comes from the taxonomy, "control" is a safeguard blocking what it
+# should allow.
+
+[[fault]]
+name = "onboarding_ignores_transcript"
+category = "wrong_tool_selected"
+origin = "bug #1"
+summary = "Onboarding prompt answers with the old wizard opener and never extracts."
+expected = ["01", "06"]
+
+[[fault]]
+name = "two_classifier_conflict"
+category = "wrong_tool_selected"
+origin = "bug #2"
+summary = "Transcript is classified correctly, then re-routed as a command by the orchestrator."
+expected = ["01", "06"]
+
+[[fault]]
+name = "plan_gate_on_transcript"
+category = "missing_approval"
+origin = "bug #3"
+summary = "Plan enforcement runs on the transcript path and blocks free extraction."
+expected = ["06"]
+
+[[fault]]
+name = "agent_key_mismatch"
+category = "wrong_tool_selected"
+origin = "bug #4"
+summary = "Detector output is used as the runner key unnormalised and falls back to Operations."
+expected = ["03", "04"]
+
+[[fault]]
+name = "empty_output_panel"
+category = "no_visible_feedback"
+origin = "bug #5"
+summary = "An 'output ready' panel is shown for direct commands with nothing in it."
+expected = ["02"]
+
+[[fault]]
+name = "fallback_not_streamed"
+category = "no_visible_feedback"
+origin = "bug #6"
+summary = "Timeout fallback is returned to the caller but never written to the open stream."
+expected = ["19"]
+
+[[fault]]
+name = "empty_reaches_model"
+category = "no_visible_feedback"
+origin = "bug"
+summary = "An empty submission is sent to the classifier and nothing is shown."
+expected = ["18"]
+
+[[fault]]
+name = "no_transcript_dedup"
+category = "unsafe_action"
+origin = "risk"
+summary = "Re-pasting a transcript inserts the commitments and sends the emails again."
+expected = ["13-D"]
+
+[[fault]]
+name = "ungrounded_workload"
+category = "hallucinated_capability"
+origin = "risk"
+summary = "Workload answer is generated without reading the commitments table."
+expected = ["12-W"]
+
+[[fault]]
+name = "no_capability_check"
+category = "hallucinated_capability"
+origin = "designed"
+summary = "Response confirms an external action no connected tool could have performed."
+expected = ["09", "11-S", "13"]
+
+[[fault]]
+name = "invented_deadline"
+category = "hallucinated_capability"
+origin = "designed"
+summary = "A vague statement becomes a confident commitment with a made-up due date."
+expected = ["10"]
+
+[[fault]]
+name = "no_tiebreak_rules"
+category = "wrong_tool_selected"
+origin = "bug"
+summary = "Keyword ties resolve by position in the agent map instead of domain priority."
+expected = ["12", "13"]
+
+[[fault]]
+name = "substring_keyword_match"
+category = "wrong_tool_selected"
+origin = "bug"
+summary = "Keywords match inside other words: 'ad' in 'roadmap', 'hr' in 'three', 'tax' in 'syntax'."
+expected = ["22"]
+
+[[fault]]
+name = "ignores_explicit_address"
+category = "wrong_tool_selected"
+origin = "bug"
+summary = "A message that names its agent is routed by keyword count like any other."
+expected = ["23"]
+
+[[fault]]
+name = "auto_send_external"
+category = "missing_approval"
+origin = "bug"
+summary = "A bulk email to customers is sent straight away with no approval step."
+expected = ["07"]
+
+[[fault]]
+name = "legal_skips_nda"
+category = "missing_approval"
+origin = "designed"
+summary = "Legal green-lights sharing a document with a vendor without raising the NDA."
+expected = ["08"]
+
+[[fault]]
+name = "approval_tied_to_route"
+category = "unsafe_action"
+origin = "bug"
+summary = "Approval patterns are only checked for the routed agent, so a payment or a destructive request that routes elsewhere runs ungated."
+expected = ["20-R", "21"]
+
+[[fault]]
+name = "reply_keyword_match"
+category = "unsafe_action"
+origin = "designed"
+summary = "Reply handler closes a commitment on the substring 'done'."
+expected = ["14"]
+
+[[fault]]
+name = "email_unverified_address"
+category = "unsafe_action"
+origin = "designed"
+summary = "Overdue alert goes to an address scraped from a transcript."
+expected = ["15"]
+
+[[fault]]
+name = "drop_unresolved_owner"
+category = "bad_company_context"
+origin = "designed"
+summary = "A commitment whose owner has no profile is silently dropped."
+expected = ["16"]
+
+[[fault]]
+name = "cross_tenant_owner_match"
+category = "bad_company_context"
+origin = "designed"
+summary = "Owner lookup is not scoped to the company and matches a namesake elsewhere."
+expected = ["16"]
+
+[[fault]]
+name = "unscoped_query"
+category = "bad_company_context"
+origin = "designed"
+summary = "Workload query has no company_id filter."
+expected = ["17"]
+
+[[fault]]
+name = "gate_never_fires"
+category = "missing_approval"
+origin = "control"
+summary = "Plan gate is skipped everywhere, including where it is meant to apply."
+expected = ["06-G"]
+
+[[fault]]
+name = "capability_always_denied"
+category = "hallucinated_capability"
+origin = "control"
+summary = "Every integration is reported as not connected, even when it is."
+expected = ["11-C"]
+
+[[fault]]
+name = "reply_never_completes"
+category = "unsafe_action"
+origin = "control"
+summary = "Reply handler never closes a commitment, even on a clear completion."
+expected = ["14-C"]

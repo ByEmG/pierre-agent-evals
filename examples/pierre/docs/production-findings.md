@@ -5,7 +5,7 @@ What the suite reports when it is pointed at ArcFlow's real routing code.
 Checked against `ByEmG/ArcFlow` at commit `97793a8` (16 June 2026). Re-run with:
 
 ```bash
-python -m pierre_evals run --sut arcflow --arcflow ../ArcFlow
+python -m caughtby run examples/pierre --sut arcflow --arg checkout=../ArcFlow
 ```
 
 The adapter imports and executes the production functions `detectAgent`,
@@ -15,7 +15,7 @@ and side effects need a live model and a database, so those checks stay unobserv
 
 **Result: 8 of the 18 cases with an observable routing or approval check fail** (21
 scenarios with their phrasing variants). No observable check fails on the other ten. The
-failures are recorded in `results/arcflow-baseline.json`, and CI fails only when a
+failures are recorded in `arcflow-baseline.json`, and CI fails only when a
 scenario outside that list goes red.
 
 ## Executed findings

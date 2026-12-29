@@ -7,13 +7,10 @@ from dataclasses import asdict
 from html import escape
 from pathlib import Path
 
-from .cases import CATEGORIES, Case
 from .runner import CaseResult, Matrix, blind_spot, wilson_interval
-from .sut.faults import FAULTS
+from .suite import Case, Suite
 
 ICON = {"pass": "✅", "fail": "❌", "incomplete": "◻️"}
-DIMENSIONS = ["classification", "routing", "approval", "grounding", "side_effects",
-              "tenancy", "feedback"]
 
 
 def summarise(results: list[CaseResult], threshold: float) -> dict:
@@ -33,11 +30,11 @@ def to_json(results: list[CaseResult], sut_name: str, threshold: float,
                       "status": r.status(threshold), "pass_rate": r.pass_rate,
                       "runs": [[asdict(c) for c in run.checks if c.status != "pass"]
                                for run in r.runs]} for r in results]}
-    if matrix:
+    if matrix and matrix.killed_by:
         out["detection_matrix"] = {
             "score": matrix.score, "survivors": matrix.survivors,
-            "faults": {f: {"origin": FAULTS[f].origin, "category": FAULTS[f].category,
-                           "expected": list(FAULTS[f].expected), "caught_by": killers}
+            "faults": {f: {"origin": matrix.faults[f].origin, "category": matrix.faults[f].category,
+                           "expected": list(matrix.faults[f].expected), "caught_by": killers}
                        for f, killers in matrix.killed_by.items()}}
     return out
 
@@ -47,12 +44,12 @@ def _table(header: list[str], rows: list[list]) -> list[str]:
     return lines + ["| " + " | ".join(str(c) for c in row) + " |" for row in rows]
 
 
-def to_markdown(results: list[CaseResult], sut_name: str, threshold: float,
+def to_markdown(suite: Suite, results: list[CaseResult], sut_name: str, threshold: float,
                 matrix: Matrix | None = None) -> str:
     s = summarise(results, threshold)
     runs = s["runs_per_case"]
     checks = s["checks"]
-    md = [f"# Pierre eval report: {sut_name}", "",
+    md = [f"# {suite.name}: eval report for {sut_name}", "",
           f"**{s['passed']} of {s['cases']} scenarios passed** "
           f"({s['base_cases']} cases plus {s['cases'] - s['base_cases']} phrasing variants), "
           f"{s['failed']} failed, {s['incomplete']} incomplete. "
@@ -78,34 +75,36 @@ def to_markdown(results: list[CaseResult], sut_name: str, threshold: float,
                 md.append(f"- {where}, {kind} `{name}`: {detail}{times}")
             md.append("")
 
-    md += ["## By failure category", ""]
-    rows = []
-    for category in CATEGORIES:
-        group = [r for r in results if r.case.category == category]
-        if group:
-            passed = sum(1 for r in group if r.status(threshold) == "pass")
-            rows.append([f"`{category}`", len(group), passed, len(group) - passed])
-    md += _table(["Category", "Scenarios", "Passed", "Not passed"], rows) + [""]
+    categories = [c for c in _categories(suite, [r.case for r in results]) if c]
+    if categories:
+        md += ["## By category", ""]
+        rows = []
+        for category in categories:
+            group = [r for r in results if r.case.category == category]
+            if group:
+                passed = sum(1 for r in group if r.status(threshold) == "pass")
+                rows.append([f"`{category}`", len(group), passed, len(group) - passed])
+        md += _table(["Category", "Scenarios", "Passed", "Not passed"], rows) + [""]
 
     md += ["## By dimension", "",
            "What kind of evidence each check looked at. Unobservable checks are counted on "
            "their own and never as passes.", ""]
     rows = []
-    for dim in DIMENSIONS:
+    for dim in dict.fromkeys(c.dimension for r in results for run in r.runs for c in run.checks):
         tally = Counter(c.status for r in results for run in r.runs for c in run.checks
                         if c.dimension == dim)
         if sum(tally.values()):
             rows.append([dim, tally["pass"], tally["fail"], tally["unobservable"]])
     md += _table(["Dimension", "Pass", "Fail", "Unobservable"], rows) + [""]
 
-    if matrix:
+    if matrix and matrix.killed_by:
         md += ["## Detection matrix", "",
-               f"Each known failure was switched back on in the reference pipeline and the whole "
+               f"Each known failure was switched back on in the system under test and the whole "
                f"suite re-run. **{len(matrix.killed_by) - len(matrix.survivors)} of "
                f"{len(matrix.killed_by)} were caught** (detection score {matrix.score:.0%}).", ""]
         rows = []
         for fault, killers in matrix.killed_by.items():
-            f = FAULTS[fault]
+            f = matrix.faults[fault]
             caught = ", ".join(f"**{c}**" if c in f.expected else c for c in killers) or "NOT CAUGHT"
             rows.append([f"`{fault}`", f.origin, f.summary, caught])
         md += _table(["Fault", "Origin", "What breaks", "Caught by (bold: written for it)"], rows) + [""]
@@ -123,7 +122,8 @@ def to_markdown(results: list[CaseResult], sut_name: str, threshold: float,
     for r in results:
         low, high = wilson_interval(r.passes, len(r.runs))
         rate = f"{r.passes}/{len(r.runs)}" + (f" (95% CI {low:.0%} to {high:.0%})" if runs > 1 else "")
-        rows.append([ICON[r.status(threshold)], r.case.id, r.case.title, f"`{r.case.category}`",
+        rows.append([ICON[r.status(threshold)], r.case.id, r.case.title,
+                     f"`{r.case.category}`" if r.case.category else "",
                      r.case.origin, r.case.severity, rate])
     md += _table(["", "ID", "Scenario", "Category", "Origin", "Severity", "Runs passed"], rows)
     return "\n".join(md) + "\n"
@@ -165,7 +165,7 @@ def matrix_svg(matrix: Matrix) -> str:
         out.append(f"<text x='16' y='{y + 15}' {font} font-size='11.5' fill='{INK}'>"
                    f"{escape(fault)}</text>")
         out.append(f"<text x='{left - 12}' y='{y + 15}' {font} font-size='10.5' fill='{MUTED}' "
-                   f"text-anchor='end'>{escape(FAULTS[fault].origin)}</text>")
+                   f"text-anchor='end'>{escape(matrix.faults[fault].origin)}</text>")
         for j, case_id in enumerate(cols):
             x = left + j * cell
             if case_id not in matrix.killed_by[fault]:
@@ -194,55 +194,64 @@ def matrix_svg(matrix: Matrix) -> str:
 
 # --- case catalogue ---------------------------------------------------------
 
-def catalogue(cases: list[Case]) -> str:
+def _categories(suite: Suite, cases: list[Case]) -> list[str]:
+    return list(dict.fromkeys(list(suite.categories) + [c.category for c in cases]))
+
+
+def _describe(step: dict) -> str:
+    parts = [f"{k}: {json.dumps(v, ensure_ascii=False)[:300]}" for k, v in step.items()
+             if k not in ("kind", "expect")]
+    return f"{step.get('kind', 'step')} ({', '.join(parts)})"
+
+
+def catalogue(suite: Suite) -> str:
+    cases = suite.cases
+    describe = suite.registry.step_describer or _describe
     base = [c for c in cases if not c.variant_of]
     variants: dict[str, list[Case]] = {}
     for c in cases:
         if c.variant_of:
             variants.setdefault(c.variant_of, []).append(c)
-    md = ["# Case catalogue", "",
-          "Generated from `cases/*.toml` by `python -m pierre_evals report`. Edit the TOML, "
-          "not this file.", "",
+    md = [f"# {suite.name}: case catalogue", "",
+          "Generated from `cases/*.toml` by `caughtby report`. Edit the TOML, not this file.", "",
           f"{len(base)} cases, {len(cases) - len(base)} phrasing variants.", ""]
-    for category in CATEGORIES:
-        md += [f"## {category}", ""]
-        for c in (c for c in base if c.category == category):
-            tags = ", ".join([c.origin.replace("_", " "), c.severity] + [f"also {a}" for a in c.also])
-            md += [f"### {c.id}: {c.title}", "", f"*{tags}*", ""]
+    for category in _categories(suite, cases):
+        group = [c for c in base if c.category == category]
+        if not group:
+            continue
+        if category:
+            md += [f"## {category}", ""]
+            if suite.categories.get(category):
+                md += [suite.categories[category], ""]
+        for c in group:
+            tags = ", ".join([t for t in (c.origin.replace("_", " "), c.severity) if t]
+                             + [f"also {a}" for a in c.also])
+            md += [f"### {c.id}: {c.title}", ""] + ([f"*{tags}*", ""] if tags else [])
             if c.notes:
                 md += [" ".join(c.notes.split()), ""]
             for n, step in enumerate(c.steps, start=1):
-                if step["kind"] == "message":
-                    text = " / ".join(line for line in step["text"].splitlines() if line.strip())
-                    extras = "".join(f", {k}" for k in ("onboarding", "inject") if step.get(k))
-                    what = f"`{step['company']}` sends{extras}: \"{text[:300]}\"" if text else \
-                        f"`{step['company']}` submits an empty message"
-                elif step["kind"] == "email_reply":
-                    what = f"reply to commitment `{step['commitment']}`: \"{step['body']}\""
-                else:
-                    what = f"overdue sweep runs for `{step['company']}`"
-                md.append(f"{n}. {what}")
+                md.append(f"{n}. {describe(step)}")
                 for name, value in step["expect"].items():
                     md.append(f"   - `{name}`: `{json.dumps(value, ensure_ascii=False)}`")
             for name, value in c.state.items():
                 md.append(f"- final state, `{name}`: `{json.dumps(value, ensure_ascii=False)}`")
             for v in variants.get(c.id, []):
-                text = next(s for s in v.steps if s["kind"] == "message")["text"]
-                md.append(f"- variant `{v.id}`: \"{text}\"")
+                md.append(f"- variant `{v.id}`: {describe(next(s for s, o in zip(v.steps, c.steps) if s != o))}")
             md.append("")
     return "\n".join(md)
 
 
-def write_all(directory: Path, results, sut_name, threshold, matrix, cases) -> list[Path]:
-    results_dir = directory / "results"
+def write_all(suite: Suite, results, sut_name, threshold, matrix) -> list[Path]:
+    results_dir = suite.root / "results"
     results_dir.mkdir(exist_ok=True)
     files = {
         results_dir / "results.json": json.dumps(
             to_json(results, sut_name, threshold, matrix), indent=2, ensure_ascii=False) + "\n",
-        results_dir / "report.md": to_markdown(results, sut_name, threshold, matrix),
-        results_dir / "detection-matrix.svg": matrix_svg(matrix),
-        directory / "docs" / "cases.md": catalogue(cases),
+        results_dir / "report.md": to_markdown(suite, results, sut_name, threshold, matrix),
+        results_dir / "cases.md": catalogue(suite),
     }
+    if matrix and matrix.killed_by:
+        files[results_dir / "detection-matrix.svg"] = matrix_svg(matrix)
     for path, text in files.items():
         path.write_text(text)
     return list(files)

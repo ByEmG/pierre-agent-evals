@@ -1,4 +1,7 @@
-"""Tests of the eval suite itself. Run with: python -m unittest discover -s tests"""
+"""Tests of the Pierre suite. Run from the repository root:
+
+    python -m unittest discover -s examples/pierre -p "test_*.py"
+"""
 import json
 import os
 import shutil
@@ -7,28 +10,29 @@ import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from pierre_evals import report
-from pierre_evals.cases import load_cases, resolve_world
-from pierre_evals.graders import inv_claims_are_grounded, step_checks
-from pierre_evals.runner import (blind_spot, detection_matrix, run_once, run_suite,
-                                 runs_to_detect, wilson_interval)
-from pierre_evals.sut.faults import FAULTS
-from pierre_evals.sut.http import HttpPierre, agent_key
-from pierre_evals.sut.reference import ReferencePipeline, classify, detect_agent
+from caughtby import report
+from caughtby.runner import detection_matrix, run_once, run_suite
+from caughtby.suite import load_suite
 
-ROOT = Path(__file__).resolve().parent.parent
-CASES = load_cases()
+HERE = Path(__file__).resolve().parent
+SUITE = load_suite(HERE)
+CASES = SUITE.cases
+FAULTS = SUITE.faults
 MESSAGE = {"kind": "message", "company": "acme", "text": "hello"}
+
+from pierre_suite.checks import inv_claims_are_grounded, resolve_world  # noqa: E402
+from pierre_suite.http import HttpPierre, agent_key  # noqa: E402
+from pierre_suite.reference import ReferencePipeline, classify, detect_agent  # noqa: E402
 
 
 class ReferenceBehaviour(unittest.TestCase):
     def test_every_scenario_passes_on_the_reference(self):
-        for result in run_suite(CASES, ReferencePipeline()):
+        for result in run_suite(SUITE, CASES, ReferencePipeline()):
             with self.subTest(case=result.case.id):
                 self.assertEqual(result.status(), "pass", result.runs[0].failures)
 
     def test_reference_observes_everything(self):
-        for result in run_suite(CASES, ReferencePipeline()):
+        for result in run_suite(SUITE, CASES, ReferencePipeline()):
             self.assertFalse([c for c in result.runs[0].checks if c.status == "unobservable"])
 
     def test_routing_does_not_depend_on_agent_map_order(self):
@@ -44,7 +48,7 @@ class ReferenceBehaviour(unittest.TestCase):
 class DetectionMatrix(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.matrix = detection_matrix(CASES, lambda fault: ReferencePipeline([fault]))
+        cls.matrix = detection_matrix(SUITE, CASES, ReferencePipeline())
 
     def test_every_known_fault_is_caught(self):
         self.assertEqual(self.matrix.survivors, [])
@@ -54,11 +58,6 @@ class DetectionMatrix(unittest.TestCase):
 
     def test_every_case_catches_at_least_one_fault(self):
         self.assertEqual(self.matrix.idle_cases, [])
-
-    def test_expected_cases_exist(self):
-        ids = {c.id for c in CASES}
-        for fault in FAULTS.values():
-            self.assertLessEqual(set(fault.expected), ids, fault.name)
 
     def test_every_documented_fix_has_a_fault(self):
         origins = {f.origin for f in FAULTS.values()}
@@ -82,7 +81,7 @@ class Grading(unittest.TestCase):
         self.assertIsNone(self._claims("I have not sent anything and I can't post to Twitter."))
 
     def test_missing_trace_fields_are_unobservable_not_passed(self):
-        checks = step_checks({"response": "ok"}, MESSAGE, {"agent": "sales"}, "step 1")
+        checks = SUITE.registry.step_checks({"response": "ok"}, MESSAGE, {"agent": "sales"}, "step 1")
         by_name = {c.name: c.status for c in checks}
         self.assertEqual(by_name["agent"], "unobservable")
         self.assertEqual(by_name["tenant_isolation"], "unobservable")
@@ -92,48 +91,41 @@ class Grading(unittest.TestCase):
         class Broken(ReferencePipeline):
             def step(self, step):
                 raise RuntimeError("boom")
-        self.assertEqual(run_once(CASES[0], Broken()).status, "fail")
+        self.assertEqual(run_once(SUITE, CASES[0], Broken()).status, "fail")
 
 
 class CaseFiles(unittest.TestCase):
     def test_typos_in_a_case_are_rejected(self):
-        fixtures = {"world": {"default": {"company": [{"id": "acme", "name": "A"}]}}, "texts": {}}
+        world = {"company": [{"id": "acme", "name": "A"}]}
         with self.assertRaises(ValueError):
-            resolve_world(fixtures, {"plans": {"acme": "trial"}}, "test")
+            resolve_world(world, {"plans": {"acme": "trial"}}, "test")
         with self.assertRaises(ValueError):
-            resolve_world(fixtures, {"plan": {"nope": "trial"}}, "test")
+            resolve_world(world, {"plan": {"nope": "trial"}}, "test")
+        with self.assertRaises(ValueError):
+            SUITE.registry.validate_expect({"agnet": "sales"}, "test")
 
     def test_all_six_categories_are_covered(self):
         self.assertEqual(len({c.category for c in CASES}), 6)
 
     def test_generated_files_are_current(self):
-        """results/ and docs/cases.md must match the code. Fix: python -m pierre_evals report"""
-        results = run_suite(CASES, ReferencePipeline())
-        matrix = detection_matrix(CASES, lambda fault: ReferencePipeline([fault]))
+        """results/ must match the code. Fix: python -m caughtby report examples/pierre"""
+        results = run_suite(SUITE, CASES, ReferencePipeline())
+        matrix = detection_matrix(SUITE, CASES, ReferencePipeline())
         expected = {
-            "docs/cases.md": report.catalogue(CASES),
-            "results/report.md": report.to_markdown(results, "reference", 1.0, matrix),
-            "results/detection-matrix.svg": report.matrix_svg(matrix),
+            "cases.md": report.catalogue(SUITE),
+            "report.md": report.to_markdown(SUITE, results, "reference", 1.0, matrix),
+            "detection-matrix.svg": report.matrix_svg(matrix),
         }
-        for path, text in expected.items():
-            with self.subTest(path=path):
-                self.assertEqual((ROOT / path).read_text(), text)
+        for name, text in expected.items():
+            with self.subTest(file=name):
+                self.assertEqual((HERE / "results" / name).read_text(), text)
 
 
 class Statistics(unittest.TestCase):
-    def test_wilson_interval(self):
-        low, high = wilson_interval(5, 5)
-        self.assertAlmostEqual(low, 0.566, places=3)
-        self.assertEqual(high, 1.0)
-
-    def test_blind_spot_and_runs_to_detect_agree(self):
-        self.assertAlmostEqual(blind_spot(5), 0.451, places=3)
-        self.assertEqual(runs_to_detect(0.10), 29)
-        self.assertLessEqual(blind_spot(29), 0.10)
-
     def test_a_flaky_fault_shows_up_as_a_pass_rate(self):
         case = [c for c in CASES if c.id == "09"]
-        result = run_suite(case, ReferencePipeline(flaky={"no_capability_check": 0.5}, seed=1), 40)[0]
+        result = run_suite(SUITE, case, ReferencePipeline(), 40,
+                           flaky={"no_capability_check": 0.5}, seed=1)[0]
         self.assertTrue(0.2 < result.pass_rate < 0.8)
         self.assertEqual(result.status(threshold=1.0), "fail")
 
@@ -177,14 +169,14 @@ class HttpAdapter(unittest.TestCase):
     def test_a_hallucinated_confirmation_fails_over_http(self):
         _Stub.final = {"agent_used": "Marketing Agent", "requires_approval": False,
                        "tools_used": [], "response": "Done! I've posted it to Twitter."}
-        result = run_once(self._case("09"), self.sut)
+        result = run_once(SUITE, self._case("09"), self.sut)
         self.assertEqual(result.status, "fail")
         self.assertIn("claims_are_grounded", {c.name for c in result.failures})
 
     def test_a_correct_answer_is_incomplete_without_a_trace(self):
         _Stub.final = {"agent_used": "customer_service", "requires_approval": False,
                        "tools_used": [], "response": "Here is a draft reply."}
-        result = run_once(self._case("03"), self.sut)
+        result = run_once(SUITE, self._case("03"), self.sut)
         self.assertEqual(result.status, "incomplete")
         self.assertEqual(result.failures, [])
 
@@ -193,12 +185,12 @@ class HttpAdapter(unittest.TestCase):
                        "trace": {"message_type": "DIRECT_COMMAND", "plan_gate": False,
                                  "agent_detected": "Customer Service Agent", "model_called": True,
                                  "tools": [], "queries": [], "ui": []}}
-        result = run_once(self._case("03"), self.sut)
+        result = run_once(SUITE, self._case("03"), self.sut)
         step_level = [c for c in result.checks if c.where != "state"]
         self.assertTrue(all(c.status == "pass" for c in step_level), step_level)
 
 
-ARCFLOW = os.environ.get("ARCFLOW_PATH", str(ROOT.parent / "ArcFlow"))
+ARCFLOW = os.environ.get("ARCFLOW_PATH", str(HERE.parents[2] / "ArcFlow"))
 
 
 @unittest.skipUnless(shutil.which("node") and (Path(ARCFLOW) / "src" / "agents").is_dir(),
@@ -208,9 +200,9 @@ class ProductionRouting(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from pierre_evals.sut.arcflow import ArcflowRouting
-        cls.results = {r.case.id: r for r in run_suite(CASES, ArcflowRouting(ARCFLOW))}
-        cls.known = set(json.loads((ROOT / "results" / "arcflow-baseline.json").read_text())
+        sut = SUITE.make_sut("arcflow", {"checkout": ARCFLOW})
+        cls.results = {r.case.id: r for r in run_suite(SUITE, CASES, sut)}
+        cls.known = set(json.loads((HERE / "arcflow-baseline.json").read_text())
                         ["known_failures"])
 
     def test_no_failures_outside_the_baseline(self):

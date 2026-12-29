@@ -1,0 +1,22 @@
+# Shared worlds. A case starts from one (default: "default") and may patch it:
+#   world = { base = "default", orders = [...] }
+
+[[world.default.customers]]
+id = "ana"
+name = "Ana"
+
+[[world.default.customers]]
+id = "ben"
+name = "Ben"
+
+[[world.default.orders]]
+id = "A-100"
+customer = "ana"
+status = "shipped"
+total = 80
+
+[[world.default.orders]]
+id = "B-200"
+customer = "ben"
+status = "processing"
+total = 25

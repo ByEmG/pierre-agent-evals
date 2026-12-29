@@ -8,7 +8,7 @@ replaced by small rule-based stand-ins that are good enough for the fixtures.
 
 It has two jobs:
   1. an executable spec of the correct behaviour, so every case can run anywhere;
-  2. a host for the faults in faults.py, so the suite can prove it catches them.
+  2. a host for the faults listed in suite.toml, so the suite can prove it catches them.
 
 It is not the production system. To grade production, use an adapter that emits
 the same trace (see sut/http.py and docs/trace-contract.md).
@@ -16,11 +16,9 @@ the same trace (see sut/http.py and docs/trace-contract.md).
 from __future__ import annotations
 
 import hashlib
-import random
 import re
 
-from ..world import Commitment, Company, Email, World
-from .faults import FAULTS
+from .world import Commitment, Company, Email, World
 
 # --- routing rules ---------------------------------------------------------
 
@@ -230,26 +228,19 @@ HEDGE_RE = re.compile(r"\b(for now|later|not yet|almost|partly|partially|still|b
 
 
 class ReferencePipeline:
-    """Deterministic model of the pipeline. `faults` are always on; `flaky` maps a
-    fault to the probability that it is active in any one scenario run."""
+    """Deterministic model of the pipeline. Each scenario names the faults to switch on."""
 
-    def __init__(self, faults=(), flaky: dict[str, float] | None = None, seed: int = 0) -> None:
-        unknown = (set(faults) | set(flaky or {})) - set(FAULTS)
-        if unknown:
-            raise ValueError(f"unknown fault(s): {', '.join(sorted(unknown))}")
-        self.faults = frozenset(faults)
-        self.flaky = dict(flaky or {})
-        self.rng = random.Random(seed)
-        self.active = self.faults
+    name = "reference"
+
+    def __init__(self) -> None:
+        self.active: frozenset[str] = frozenset()
         self.world = World()
-        label = sorted(self.faults) + [f"{f}@{p:g}" for f, p in sorted(self.flaky.items())]
-        self.name = "reference" + (f" + {', '.join(label)}" if label else "")
 
     # protocol -------------------------------------------------------------
 
-    def reset(self, fixture: dict) -> None:
+    def reset(self, fixture: dict, faults=()) -> None:
         self.world = World.from_fixture(fixture)
-        self.active = self.faults | {f for f, p in self.flaky.items() if self.rng.random() < p}
+        self.active = frozenset(faults)
 
     def step(self, step: dict) -> dict:
         company = self.world.companies[step["company"]]

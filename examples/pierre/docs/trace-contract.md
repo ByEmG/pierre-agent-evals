@@ -6,7 +6,7 @@ the keys it can really observe. A check that needs a missing key is reported as
 `unobservable`, and an unobservable check is never counted as a pass.
 
 To grade production, have the route attach this object to the final SSE event as
-`trace` (behind a test flag or for a test tenant only). `pierre_evals/sut/http.py`
+`trace` (behind a test flag or for a test tenant only). `pierre_suite/http.py`
 picks it up as is.
 
 ## Per step

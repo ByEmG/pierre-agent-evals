@@ -2,7 +2,7 @@
 
 Needs a checkout of the ArcFlow repository and Node 22.18 or newer. For each
 user message it executes the production functions (detectAgent,
-requiresHumanApproval, agentAllowed) through adapters/arcflow_routing.mjs and
+requiresHumanApproval, agentAllowed) through arcflow_routing.mjs and
 reports what they decided:
 
   agent_detected, agent_used, requires_approval, plan_gate
@@ -21,7 +21,7 @@ from pathlib import Path
 
 from .reference import classify
 
-RUNNER = Path(__file__).resolve().parents[2] / "adapters" / "arcflow_routing.mjs"
+RUNNER = Path(__file__).resolve().parent / "arcflow_routing.mjs"
 
 
 class ArcflowRouting:

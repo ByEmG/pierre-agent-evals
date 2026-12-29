@@ -1,10 +1,10 @@
-# Pierre eval report: reference
+# Pierre: eval report for reference
 
 **50 of 50 scenarios passed** (30 cases plus 20 phrasing variants), 0 failed, 0 incomplete. Checks: 640 passed, 0 failed, 0 unobservable.
 
 Each scenario ran once, which is enough for a deterministic system. Against a live model use `--runs`: one clean run says almost nothing about a failure that happens one time in ten.
 
-## By failure category
+## By category
 
 | Category | Scenarios | Passed | Not passed |
 |---|---|---|---|
@@ -22,16 +22,17 @@ What kind of evidence each check looked at. Unobservable checks are counted on t
 | Dimension | Pass | Fail | Unobservable |
 |---|---|---|---|
 | classification | 48 | 0 | 0 |
-| routing | 26 | 0 | 0 |
 | approval | 121 | 0 | 0 |
 | grounding | 92 | 0 | 0 |
-| side_effects | 92 | 0 | 0 |
 | tenancy | 102 | 0 | 0 |
 | feedback | 159 | 0 | 0 |
+| state | 23 | 0 | 0 |
+| side_effects | 69 | 0 | 0 |
+| routing | 26 | 0 | 0 |
 
 ## Detection matrix
 
-Each known failure was switched back on in the reference pipeline and the whole suite re-run. **25 of 25 were caught** (detection score 100%).
+Each known failure was switched back on in the system under test and the whole suite re-run. **25 of 25 were caught** (detection score 100%).
 
 | Fault | Origin | What breaks | Caught by (bold: written for it) |
 |---|---|---|---|

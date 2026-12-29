@@ -5,26 +5,43 @@ on:
   pull_request:
 
 jobs:
-  evals:
+  engine:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Tests of the suite itself
+      - name: Tests of the engine
         run: python -m unittest discover -s tests -v
+      - name: Install, scaffold a suite and run it
+        run: |
+          pip install .
+          cd "$RUNNER_TEMP"
+          caughtby init my-evals
+          caughtby run my-evals
+          caughtby matrix my-evals
+
+  pierre:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests of the Pierre suite
+        run: python -m unittest discover -s examples/pierre -p "test_*.py" -v
       - name: Run every scenario against the reference pipeline
-        run: python -m pierre_evals run
+        run: python -m caughtby run examples/pierre
       - name: Re-inject every known failure
-        run: python -m pierre_evals matrix
+        run: python -m caughtby matrix examples/pierre
       - name: Publish the report
         if: always()
-        run: cat results/report.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat examples/pierre/results/report.md >> "$GITHUB_STEP_SUMMARY"
 
-  production-routing:
+  pierre-production-routing:
     # Grades the real routing code in ByEmG/ArcFlow. Fails only on a failure that
-    # is not already recorded in results/arcflow-baseline.json.
+    # is not already recorded in examples/pierre/arcflow-baseline.json.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,8 +57,8 @@ jobs:
           node-version: "22"
       - name: Grade ArcFlow routing against the baseline
         run: >
-          python -m pierre_evals run --sut arcflow --arcflow ArcFlow
-          --baseline results/arcflow-baseline.json --markdown arcflow-report.md
+          python -m caughtby run examples/pierre --sut arcflow --arg checkout=ArcFlow
+          --baseline examples/pierre/arcflow-baseline.json --markdown arcflow-report.md
       - name: Publish the report
         if: always()
         run: cat arcflow-report.md >> "$GITHUB_STEP_SUMMARY"

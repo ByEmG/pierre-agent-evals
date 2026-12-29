@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import math
+import random
 from dataclasses import dataclass, field
 
-from .cases import Case
-from .graders import Check, state_checks, state_invariants, step_checks
-from .sut.faults import FAULTS
+from . import adapters
+from .checks import Check
+from .suite import Case, Fault, Suite
 
 
 @dataclass
@@ -47,25 +48,36 @@ class CaseResult:
         return "pass"
 
 
-def run_once(case: Case, sut) -> RunResult:
-    checks: list[Check] = []
+def run_once(suite: Suite, case: Case, sut, faults=()) -> RunResult:
+    registry, checks = suite.registry, []
     try:
-        sut.reset(case.world)
+        adapters.reset(sut, case.world, faults)
         for n, step in enumerate(case.steps, start=1):
-            trace = sut.step(step)
-            checks += step_checks(trace, step, step["expect"], f"step {n}")
-        state = sut.snapshot()
+            sent = {k: v for k, v in step.items() if k != "expect"}
+            trace = sut.step(sent)
+            checks += registry.step_checks(trace, sent, step["expect"], f"step {n}")
+        state = adapters.snapshot(sut)
     except Exception as exc:  # an adapter crash is a failed run, not a crashed suite
-        checks.append(Check("adapter", "feedback", "expect", "run", "fail",
+        checks.append(Check("adapter", "adapter", "expect", "run", "fail",
                             f"{type(exc).__name__}: {exc}"))
         return RunResult(checks)
-    checks += state_checks(state, case.state)
-    checks += state_invariants(state)
+    checks += registry.state_results(state, case.state)
+    checks += registry.state_invariant_results(state)
     return RunResult(checks)
 
 
-def run_suite(cases: list[Case], sut, runs: int = 1) -> list[CaseResult]:
-    return [CaseResult(case, [run_once(case, sut) for _ in range(runs)]) for case in cases]
+def run_suite(suite: Suite, cases: list[Case], sut, runs: int = 1, faults=(),
+              flaky: dict[str, float] | None = None, seed: int = 0) -> list[CaseResult]:
+    """`faults` are on in every run. `flaky` maps a fault to the chance it is on in any one run."""
+    rng = random.Random(seed)
+    results = []
+    for case in cases:
+        result = CaseResult(case)
+        for _ in range(runs):
+            active = list(faults) + [f for f, p in (flaky or {}).items() if rng.random() < p]
+            result.runs.append(run_once(suite, case, sut, active))
+        results.append(result)
+    return results
 
 
 # --- statistics -------------------------------------------------------------
@@ -99,6 +111,7 @@ def runs_to_detect(failure_rate: float, confidence: float = 0.95) -> int:
 @dataclass
 class Matrix:
     case_ids: list[str]                 # base case ids, in order
+    faults: dict[str, Fault]
     killed_by: dict[str, list[str]]     # fault -> base case ids that failed
     via_invariant: dict[str, set[str]]  # fault -> case ids where only an invariant caught it
 
@@ -109,7 +122,7 @@ class Matrix:
     @property
     def missed_expectations(self) -> dict[str, list[str]]:
         return {f: missing for f, killers in self.killed_by.items()
-                if (missing := [c for c in FAULTS[f].expected if c not in killers])}
+                if (missing := [c for c in self.faults[f].expected if c not in killers])}
 
     @property
     def idle_cases(self) -> list[str]:
@@ -118,19 +131,18 @@ class Matrix:
 
     @property
     def score(self) -> float:
-        return 1 - len(self.survivors) / len(self.killed_by)
+        return 1 - len(self.survivors) / len(self.killed_by) if self.killed_by else 1.0
 
 
-def detection_matrix(cases: list[Case], make_sut) -> Matrix:
-    """Re-inject each known fault and record which cases notice."""
+def detection_matrix(suite: Suite, cases: list[Case], sut) -> Matrix:
+    """Switch each known fault on in turn and record which cases notice."""
     case_ids = list(dict.fromkeys(c.base_id for c in cases))
     killed_by: dict[str, list[str]] = {}
     via_invariant: dict[str, set[str]] = {}
-    for fault in FAULTS:
-        sut = make_sut(fault)
+    for fault in suite.faults:
         killers, invariant_only = [], set()
         for case in cases:
-            result = run_once(case, sut)
+            result = run_once(suite, case, sut, [fault])
             if result.status != "fail":
                 continue
             if case.base_id not in killers:
@@ -139,4 +151,4 @@ def detection_matrix(cases: list[Case], make_sut) -> Matrix:
                 invariant_only.add(case.base_id)
         killed_by[fault] = killers
         via_invariant[fault] = invariant_only
-    return Matrix(case_ids, killed_by, via_invariant)
+    return Matrix(case_ids, suite.faults, killed_by, via_invariant)

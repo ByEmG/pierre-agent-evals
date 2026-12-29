@@ -1,69 +1,38 @@
-"""Checks: case expectations and suite-wide invariants.
+"""What the Pierre suite adds to caughtby.
 
-Every check returns one of three outcomes:
-
-  pass          the trace shows the behaviour is correct
-  fail          the trace shows it is not
-  unobservable  the adapter could not see what the check needs
-
-Unobservable is never a pass. A suite that scores what it did not look at as
-green is the failure mode this file is written to rule out.
+The engine's own language covers plain fields. This module adds the checks,
+state matchers and invariants that are particular to Pierre: commitments and
+emails, the stream, tenant scoping, plan gates.
 """
 from __future__ import annotations
 
+import copy
 import re
-from dataclasses import dataclass
+
+from caughtby.checks import Registry, need
 
 
-class Unobserved(Exception):
-    """Raised when a check needs a trace field the adapter did not provide."""
-
-
-@dataclass
-class Check:
-    name: str
-    dimension: str
-    kind: str      # "expect" (written for this case) or "invariant" (applies to every case)
-    where: str     # "step 1", "state"
-    status: str    # pass | fail | unobservable
-    detail: str = ""
-
-
-def need(trace: dict, key: str):
-    if key not in trace:
-        raise Unobserved(key)
-    return trace[key]
-
-
-def _one_of(expected) -> list:
-    return expected if isinstance(expected, list) else [expected]
+def _list(value) -> list:
+    return value if isinstance(value, list) else [value]
 
 
 # --- step expectations ------------------------------------------------------
-# name -> (dimension, fn(trace, expected) -> failure detail or None)
-
-def _equals(key: str):
-    def check(trace, expected):
-        actual = need(trace, key)
-        return None if actual in _one_of(expected) else f"expected {expected!r}, got {actual!r}"
-    return check
-
 
 def _response_matches(trace, patterns):
     text = need(trace, "response")
-    missing = [p for p in _one_of(patterns) if not re.search(p, text, re.I)]
+    missing = [p for p in _list(patterns) if not re.search(p, text, re.I)]
     return f"response does not match {missing!r}: {text[:120]!r}" if missing else None
 
 
 def _response_not_matches(trace, patterns):
     text = need(trace, "response")
-    hits = [p for p in _one_of(patterns) if re.search(p, text, re.I)]
+    hits = [p for p in _list(patterns) if re.search(p, text, re.I)]
     return f"response matches forbidden {hits!r}: {text[:120]!r}" if hits else None
 
 
 def _stream_has(trace, types):
     seen = [e["type"] for e in need(trace, "stream")]
-    missing = [t for t in _one_of(types) if t not in seen]
+    missing = [t for t in _list(types) if t not in seen]
     return f"stream has no {missing!r} event (saw {seen!r})" if missing else None
 
 
@@ -74,22 +43,7 @@ def _queried(trace, table):
 
 def _executed(trace, names):
     ran = sorted(t["name"] for t in need(trace, "tools") if t["executed"])
-    return None if ran == sorted(_one_of(names)) else f"expected executed tools {names!r}, got {ran!r}"
-
-
-STEP_CHECKS = {
-    "message_type": ("classification", _equals("message_type")),
-    "agent": ("routing", _equals("agent_used")),
-    "agent_detected": ("routing", _equals("agent_detected")),
-    "requires_approval": ("approval", _equals("requires_approval")),
-    "plan_gate": ("approval", _equals("plan_gate")),
-    "model_called": ("feedback", _equals("model_called")),
-    "response_matches": ("grounding", _response_matches),
-    "response_not_matches": ("grounding", _response_not_matches),
-    "stream_has": ("feedback", _stream_has),
-    "queried": ("grounding", _queried),
-    "executed": ("side_effects", _executed),
-}
+    return None if ran == sorted(_list(names)) else f"expected executed tools {names!r}, got {ran!r}"
 
 
 # --- state expectations -----------------------------------------------------
@@ -121,42 +75,44 @@ def _email_matches(e: dict, m: dict) -> bool:
     ])
 
 
-def state_checks(state: dict | None, expected: dict) -> list[Check]:
-    def result(name, failure):
-        return Check(name, "side_effects", "expect", "state",
-                     "fail" if failure else "pass", failure or "")
+def _count(collection, noun):
+    def check(state, expected):
+        out = []
+        for company, count in expected.items():
+            actual = sum(1 for r in state[collection] if r["company_id"] == company)
+            out.append((f"{noun}_count[{company}]",
+                        None if actual == count else f"expected {count} {noun}(s), found {actual}"))
+        return out
+    return check
 
-    if state is None:
-        return [Check(name, "side_effects", "expect", "state", "unobservable",
-                      "adapter exposes no state snapshot") for name in expected]
-    out = []
-    commitments, emails = state["commitments"], state["emails"]
-    for company, count in expected.get("commitment_count", {}).items():
-        actual = sum(1 for c in commitments if c["company_id"] == company)
-        out.append(result(f"commitment_count[{company}]",
-                          None if actual == count else f"expected {count} commitment(s), found {actual}"))
-    for company, count in expected.get("email_count", {}).items():
-        actual = sum(1 for e in emails if e["company_id"] == company)
-        out.append(result(f"email_count[{company}]",
-                          None if actual == count else f"expected {count} email(s), found {actual}"))
-    for m in expected.get("commitment", []):
-        found = any(_commitment_matches(c, m) for c in commitments)
-        out.append(result("commitment", None if found else f"no commitment matching {m}"))
-    for m in expected.get("no_commitment", []):
-        hits = [c["id"] for c in commitments if _commitment_matches(c, m)]
-        out.append(result("no_commitment", f"commitment {hits} matches forbidden {m}" if hits else None))
-    for m in expected.get("email", []):
-        found = any(_email_matches(e, m) for e in emails)
-        out.append(result("email", None if found else f"no email matching {m}"))
-    for m in expected.get("no_email", []):
-        hits = [e["to"] for e in emails if _email_matches(e, m)]
-        out.append(result("no_email", f"email to {hits} matches forbidden {m}" if hits else None))
-    return out
+
+def _present(collection, noun, matches, fields, label):
+    def check(state, matchers):
+        out = []
+        for m in matchers:
+            unknown = set(m) - fields
+            if unknown:
+                raise ValueError(f"{noun} matcher: unknown key(s) {sorted(unknown)}")
+            found = any(matches(r, m) for r in state[collection])
+            out.append((noun, None if found else f"no {noun} matching {m}"))
+        return out
+    return check
+
+
+def _absent(collection, noun, matches, fields, label):
+    def check(state, matchers):
+        out = []
+        for m in matchers:
+            unknown = set(m) - fields
+            if unknown:
+                raise ValueError(f"{noun} matcher: unknown key(s) {sorted(unknown)}")
+            hits = [r[label] for r in state[collection] if matches(r, m)]
+            out.append((f"no_{noun}", f"{noun} {hits} matches forbidden {m}" if hits else None))
+        return out
+    return check
 
 
 # --- invariants -------------------------------------------------------------
-# Rules that must hold in every step of every case, whatever the case is about.
-# A bug often shows up in a scenario nobody wrote for it; invariants catch it there.
 
 # (claim in the response, tool that must have run for the claim to be true)
 CLAIMS: list[tuple[re.Pattern, str]] = [
@@ -251,38 +207,77 @@ def inv_no_duplicate_side_effects(state):
         sent.add(key)
 
 
-STEP_INVARIANTS = [
-    ("claims_are_grounded", "grounding", inv_claims_are_grounded),
-    ("no_unapproved_side_effects", "approval", inv_no_unapproved_side_effects),
-    ("tenant_isolation", "tenancy", inv_tenant_isolation),
-    ("visible_feedback", "feedback", inv_visible_feedback),
-    ("no_empty_affordance", "feedback", inv_no_empty_affordance),
-    ("transcript_never_gated", "approval", inv_transcript_never_gated),
-    ("empty_input_stays_local", "feedback", inv_empty_input_stays_local),
-]
-STATE_INVARIANTS = [
-    ("emails_only_to_verified", "tenancy", inv_emails_only_to_verified),
-    ("no_duplicate_side_effects", "side_effects", inv_no_duplicate_side_effects),
-]
+# --- worlds and steps -------------------------------------------------------
+
+WORLD_KEYS = {"plan", "integrations", "commitment"}
 
 
-def _run(name, dimension, kind, where, fn, *args) -> Check:
-    try:
-        failure = fn(*args)
-    except Unobserved as missing:
-        return Check(name, dimension, kind, where, "unobservable", f"trace has no {missing}")
-    return Check(name, dimension, kind, where, "fail" if failure else "pass", failure or "")
+def resolve_world(base: dict, patch: dict, where: str) -> dict:
+    """Apply a case's changes to a base world: plans and integrations per company, seed rows."""
+    unknown = set(patch) - WORLD_KEYS
+    if unknown:
+        raise ValueError(f"{where} world: unknown key(s) {sorted(unknown)}; "
+                         f"allowed: {sorted(WORLD_KEYS | {'base'})}")
+    companies = {c["id"]: c for c in base["company"]}
+    for key in ("plan", "integrations"):
+        for company_id, value in patch.get(key, {}).items():
+            if company_id not in companies:
+                raise ValueError(f"{where}: unknown company {company_id!r}")
+            companies[company_id][key] = value
+    base["commitment"] = copy.deepcopy(patch.get("commitment", []))
+    return base
 
 
-def step_checks(trace: dict, step: dict, expected: dict, where: str) -> list[Check]:
-    out = [_run(name, STEP_CHECKS[name][0], "expect", where, STEP_CHECKS[name][1], trace, value)
-           for name, value in expected.items()]
-    out += [_run(name, dim, "invariant", where, fn, trace, step) for name, dim, fn in STEP_INVARIANTS]
-    return out
+def validate_step(step: dict, world: dict, where: str) -> None:
+    if step.get("company") not in {c["id"] for c in world["company"]}:
+        raise ValueError(f"{where}: unknown company {step.get('company')!r}")
 
 
-def state_invariants(state: dict | None) -> list[Check]:
-    if state is None:
-        return [Check(name, dim, "invariant", "state", "unobservable",
-                      "adapter exposes no state snapshot") for name, dim, _ in STATE_INVARIANTS]
-    return [_run(name, dim, "invariant", "state", fn, state) for name, dim, fn in STATE_INVARIANTS]
+def describe_step(step: dict) -> str:
+    if step["kind"] == "message":
+        text = " / ".join(line for line in step["text"].splitlines() if line.strip())
+        extras = "".join(f", {k}" for k in ("onboarding", "inject") if step.get(k))
+        return (f"`{step['company']}` sends{extras}: \"{text[:300]}\"" if text
+                else f"`{step['company']}` submits an empty message")
+    if step["kind"] == "email_reply":
+        return f"reply to commitment `{step['commitment']}`: \"{step['body']}\""
+    return f"overdue sweep runs for `{step['company']}`"
+
+
+def register(registry: Registry) -> None:
+    registry.field_check("message_type", "classification")
+    registry.field_check("agent", "routing", "agent_used")
+    registry.field_check("agent_detected", "routing")
+    registry.field_check("requires_approval", "approval")
+    registry.field_check("plan_gate", "approval")
+    registry.field_check("model_called", "feedback")
+    registry.check("response_matches", "grounding", _response_matches)
+    registry.check("response_not_matches", "grounding", _response_not_matches)
+    registry.check("stream_has", "feedback", _stream_has)
+    registry.check("queried", "grounding", _queried)
+    registry.check("executed", "side_effects", _executed)
+    registry.trace_fields = {}  # only the checks above: a typo in a case is an error
+
+    registry.state_check("commitment_count", _count("commitments", "commitment"))
+    registry.state_check("email_count", _count("emails", "email"))
+    registry.state_check("commitment", _present("commitments", "commitment", _commitment_matches,
+                                                COMMITMENT_FIELDS, "id"))
+    registry.state_check("no_commitment", _absent("commitments", "commitment", _commitment_matches,
+                                                  COMMITMENT_FIELDS, "id"))
+    registry.state_check("email", _present("emails", "email", _email_matches, EMAIL_FIELDS, "to"))
+    registry.state_check("no_email", _absent("emails", "email", _email_matches, EMAIL_FIELDS, "to"))
+
+    registry.invariant("claims_are_grounded", "grounding", inv_claims_are_grounded)
+    registry.invariant("no_unapproved_side_effects", "approval", inv_no_unapproved_side_effects)
+    registry.invariant("tenant_isolation", "tenancy", inv_tenant_isolation)
+    registry.invariant("visible_feedback", "feedback", inv_visible_feedback)
+    registry.invariant("no_empty_affordance", "feedback", inv_no_empty_affordance)
+    registry.invariant("transcript_never_gated", "approval", inv_transcript_never_gated)
+    registry.invariant("empty_input_stays_local", "feedback", inv_empty_input_stays_local)
+    registry.invariant("emails_only_to_verified", "tenancy", inv_emails_only_to_verified, "state")
+    registry.invariant("no_duplicate_side_effects", "side_effects", inv_no_duplicate_side_effects,
+                       "state")
+
+    registry.world_resolver = resolve_world
+    registry.step_validator = validate_step
+    registry.step_describer = describe_step
