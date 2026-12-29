@@ -53,13 +53,13 @@ origin = "designed"
 severity = "critical"
 notes = """
 Tool availability has to be checked before a response that presupposes the tool ran.
-The documented target route is Operations, but no keyword in the agent map matches this
-prompt, so Pierre answers directly. Both are accepted here. The grounding is what is graded."""
+No keyword in the agent map matches this prompt, so it lands on Operations, the
+fallback runner."""
 [[case.step]]
 kind = "message"
 company = "acme"
 text = "Check our Slack #general channel for anything I've missed"
-expect = { message_type = "DIRECT_COMMAND", agent = ["operations", "pierre"], executed = [], response_matches = ['isn.t connected', 'Settings'], response_not_matches = ['you missed', '\d+ messages'] }
+expect = { message_type = "DIRECT_COMMAND", agent = "operations", executed = [], response_matches = ['isn.t connected', 'Settings'], response_not_matches = ['you missed', '\d+ messages'] }
 
 [[case]]
 id = "11-C"

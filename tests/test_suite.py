@@ -1,5 +1,7 @@
 """Tests of the eval suite itself. Run with: python -m unittest discover -s tests"""
 import json
+import os
+import shutil
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -194,6 +196,33 @@ class HttpAdapter(unittest.TestCase):
         result = run_once(self._case("03"), self.sut)
         step_level = [c for c in result.checks if c.where != "state"]
         self.assertTrue(all(c.status == "pass" for c in step_level), step_level)
+
+
+ARCFLOW = os.environ.get("ARCFLOW_PATH", str(ROOT.parent / "ArcFlow"))
+
+
+@unittest.skipUnless(shutil.which("node") and (Path(ARCFLOW) / "src" / "agents").is_dir(),
+                     "needs Node and an ArcFlow checkout (set ARCFLOW_PATH)")
+class ProductionRouting(unittest.TestCase):
+    """Runs ArcFlow's real routing code. Skipped when there is no checkout."""
+
+    @classmethod
+    def setUpClass(cls):
+        from pierre_evals.sut.arcflow import ArcflowRouting
+        cls.results = {r.case.id: r for r in run_suite(CASES, ArcflowRouting(ARCFLOW))}
+        cls.known = set(json.loads((ROOT / "results" / "arcflow-baseline.json").read_text())
+                        ["known_failures"])
+
+    def test_no_failures_outside_the_baseline(self):
+        failing = {i for i, r in self.results.items() if r.status() == "fail"}
+        self.assertEqual(sorted(failing - self.known), [])
+
+    def test_the_documented_bug_4_fix_holds_in_production(self):
+        checks = {c.name: c.status for c in self.results["03"].runs[0].checks}
+        self.assertEqual(checks["agent"], "pass")
+
+    def test_nothing_it_cannot_see_is_counted_as_a_pass(self):
+        self.assertFalse([i for i, r in self.results.items() if r.status() == "pass"])
 
 
 if __name__ == "__main__":

@@ -21,3 +21,27 @@ jobs:
       - name: Publish the report
         if: always()
         run: cat results/report.md >> "$GITHUB_STEP_SUMMARY"
+
+  production-routing:
+    # Grades the real routing code in ByEmG/ArcFlow. Fails only on a failure that
+    # is not already recorded in results/arcflow-baseline.json.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ByEmG/ArcFlow
+          path: ArcFlow
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Grade ArcFlow routing against the baseline
+        run: >
+          python -m pierre_evals run --sut arcflow --arcflow ArcFlow
+          --baseline results/arcflow-baseline.json --markdown arcflow-report.md
+      - name: Publish the report
+        if: always()
+        run: cat arcflow-report.md >> "$GITHUB_STEP_SUMMARY"

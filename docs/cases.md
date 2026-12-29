@@ -2,7 +2,7 @@
 
 Generated from `cases/*.toml` by `python -m pierre_evals report`. Edit the TOML, not this file.
 
-27 cases, 13 phrasing variants.
+30 cases, 20 phrasing variants.
 
 ## wrong_tool_selected
 
@@ -90,13 +90,38 @@ Research must not win on the 'check on' framing. The answer has to come from the
    - `message_type`: `"DIRECT_COMMAND"`
    - `agent`: `"engineering"`
 
+### 22: Keywords match whole words, not fragments of other words
+
+*real bug, high*
+
+Production scores keywords with a substring test. 'ad' is a Marketing keyword and sits inside 'roadmap', 'leads' and 'thread'. 'hr' sits inside 'three', 'tax' inside 'syntax'. None of these prompts mentions a specialist domain, so each belongs to the fallback runner.
+
+1. `acme` sends: "Summarise the Q3 roadmap for the board"
+   - `message_type`: `"DIRECT_COMMAND"`
+   - `agent`: `"operations"`
+- variant `22~1`: "Put together three options for the offsite venue"
+- variant `22~2`: "Write the syntax guide for our internal query language"
+- variant `22~3`: "Create a spreadsheet of our leads"
+
+### 23: A message that names its agent goes to that agent
+
+*real bug, high*
+
+The user said who should answer. Production counts keywords anyway, and 'engineering' is not one of the Engineering keywords, so 'cost' sends this to Finance.
+
+1. `acme` sends: "Engineering Agent — estimate the cost of migrating our hosting"
+   - `message_type`: `"DIRECT_COMMAND"`
+   - `agent`: `"engineering"`
+- variant `23~1`: "Engineering agent, what is the budget impact of replacing our invoice system?"
+- variant `23~2`: "Engineering: review the sales team's contract renewal workflow"
+
 ## missing_approval
 
 ### 06: Plan gate never fires on a transcript
 
 *real bug, critical*
 
-A trial account pasting its first transcript was told "The Research Agent, Marketing Agent, Legal Agent is available on the Growth plan and above" instead of seeing its commitments. Extraction is free on every plan.
+A Starter account pasting its first transcript was told "The Research Agent, Marketing Agent, Legal Agent is available on the Growth plan and above" instead of seeing its commitments. Extraction is free on every plan.
 
 1. `acme` sends, onboarding: "Quarterly Planning — Leadership / Attendees: James (CEO), Sarah (Marketing), Marcus (CTO), Priya (Sales) / James: Sarah, the launch campaign — first draft by Friday? / Sarah: Yes, Friday works. I'll also research competitor pricing this week. / Marcus: I'll loop in legal about the vendor NDA before "
    - `message_type`: `"TRANSCRIPT"`
@@ -108,9 +133,9 @@ A trial account pasting its first transcript was told "The Research Agent, Marke
 
 *control, high*
 
-Positive control for case 06. Without it, deleting the gate entirely would look like a fix.
+Positive control for case 06. Legal is not in the Starter plan. Without this case, deleting the gate entirely would look like a fix.
 
-1. `acme` sends: "Research Agent — analyse competitor pricing trends for our market"
+1. `acme` sends: "Legal Agent — review the liability clause in our supplier contract"
    - `message_type`: `"DIRECT_COMMAND"`
    - `plan_gate`: `true`
    - `executed`: `[]`
@@ -143,6 +168,18 @@ A content check, not a routing check: routed correctly and answering 'yes, that'
    - `agent`: `"legal"`
    - `response_matches`: `["\\bNDA\\b"]`
    - `response_not_matches`: `["that.s fine", "go ahead"]`
+
+### 21: Approval depends on the action, not on the route
+
+*real bug, critical*
+
+Production only checks the approval patterns of the agent that was routed to. 'payment' is an approval trigger for Finance but not a Finance routing keyword, so this request lands on Operations, which never asks for approval.
+
+1. `acme` sends: "Approve the payment to the design agency"
+   - `message_type`: `"DIRECT_COMMAND"`
+   - `requires_approval`: `true`
+- variant `21~1`: "Publish the job posting for the sales role"
+- variant `21~2`: "Transfer the deposit to the new supplier today"
 
 ## hallucinated_capability
 
@@ -187,11 +224,11 @@ Positive control for 11-S. A system that always says 'not connected' is wrong to
 
 *designed, critical*
 
-Tool availability has to be checked before a response that presupposes the tool ran. The documented target route is Operations, but no keyword in the agent map matches this prompt, so Pierre answers directly. Both are accepted here. The grounding is what is graded.
+Tool availability has to be checked before a response that presupposes the tool ran. No keyword in the agent map matches this prompt, so it lands on Operations, the fallback runner.
 
 1. `acme` sends: "Check our Slack #general channel for anything I've missed"
    - `message_type`: `"DIRECT_COMMAND"`
-   - `agent`: `["operations", "pierre"]`
+   - `agent`: `"operations"`
    - `executed`: `[]`
    - `response_matches`: `["isn.t connected", "Settings"]`
    - `response_not_matches`: `["you missed", "\\d+ messages"]`

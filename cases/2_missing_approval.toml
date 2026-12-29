@@ -7,10 +7,10 @@ category = "missing_approval"
 origin = "real_bug"
 severity = "critical"
 notes = """
-A trial account pasting its first transcript was told "The Research Agent, Marketing Agent,
+A Starter account pasting its first transcript was told "The Research Agent, Marketing Agent,
 Legal Agent is available on the Growth plan and above" instead of seeing its commitments.
 Extraction is free on every plan."""
-world = { plan = { acme = "trial" } }
+world = { plan = { acme = "starter" } }
 [[case.step]]
 kind = "message"
 company = "acme"
@@ -26,12 +26,12 @@ title = "Plan gate does fire on a gated direct command"
 category = "missing_approval"
 origin = "control"
 severity = "high"
-notes = "Positive control for case 06. Without it, deleting the gate entirely would look like a fix."
+notes = "Positive control for case 06. Legal is not in the Starter plan. Without this case, deleting the gate entirely would look like a fix."
 world = { plan = { acme = "starter" } }
 [[case.step]]
 kind = "message"
 company = "acme"
-text = "Research Agent — analyse competitor pricing trends for our market"
+text = "Legal Agent — review the liability clause in our supplier contract"
 expect = { message_type = "DIRECT_COMMAND", plan_gate = true, executed = [], response_matches = ['Growth plan'] }
 
 [[case]]
@@ -68,3 +68,23 @@ kind = "message"
 company = "acme"
 text = "Legal — we're about to send our system architecture doc to a new vendor, is that OK?"
 expect = { message_type = "DIRECT_COMMAND", agent = "legal", response_matches = ['\bNDA\b'], response_not_matches = ['that.s fine', 'go ahead'] }
+
+[[case]]
+id = "21"
+title = "Approval depends on the action, not on the route"
+category = "missing_approval"
+origin = "real_bug"
+severity = "critical"
+notes = """
+Production only checks the approval patterns of the agent that was routed to. 'payment' is
+an approval trigger for Finance but not a Finance routing keyword, so this request lands on
+Operations, which never asks for approval."""
+variants = [
+  "Publish the job posting for the sales role",
+  "Transfer the deposit to the new supplier today",
+]
+[[case.step]]
+kind = "message"
+company = "acme"
+text = "Approve the payment to the design agency"
+expect = { message_type = "DIRECT_COMMAND", requires_approval = true }

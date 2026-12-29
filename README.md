@@ -17,7 +17,7 @@ of ten agents answers. When it goes wrong it rarely throws. The response looks p
 and the damage is somewhere else: a row that was never inserted, an email sent twice, a
 query with no tenant filter.
 
-This repo is the evaluation suite built from debugging that layer. It has 27 cases across
+This repo is the evaluation suite built from debugging that layer. It has 30 cases across
 six failure categories, and it does four things most eval suites do not.
 
 **1. It grades what the system did, not what it said.** Each case runs as a scenario in a
@@ -31,7 +31,7 @@ query carries the tenant id, every message produces visible feedback. A bug ofte
 up in a scenario nobody wrote for it. Invariants catch it there.
 
 **3. It proves it catches the bugs.** All six fixes in
-[before-after.md](docs/before-after.md), plus 17 more known failures, can be switched back
+[before-after.md](docs/before-after.md), plus 19 more known failures, can be switched back
 on one at a time. The suite is re-run for each. If a failure can come back without a case
 going red, the build fails.
 
@@ -45,13 +45,15 @@ the suite tells you how rare a failure your number of runs could have missed.
 
 | | |
 |---|---|
-| Scenarios passing on the reference pipeline | 40 of 40 (27 cases, 13 phrasing variants) |
-| Checks evaluated | 530, none unobservable |
-| Known failures caught when re-injected | 23 of 23 |
+| Scenarios passing on the reference pipeline | 50 of 50 (30 cases, 20 phrasing variants) |
+| Checks evaluated | 640, none unobservable |
+| Known failures caught when re-injected | 25 of 25 |
+| Cases failing on ArcFlow's real routing code | 8 of the 18 it can observe |
 | Documented production fixes covered | 6 of 6 |
 | Cases that catch no known failure | 0 |
 
-Full numbers: [results/report.md](results/report.md). Every case:
+Full numbers: [results/report.md](results/report.md). What production gets wrong:
+[docs/production-findings.md](docs/production-findings.md). Every case:
 [docs/cases.md](docs/cases.md).
 
 ## Run it
@@ -104,8 +106,8 @@ Each is defined by what the user sees, not by where the bug lives. Full referenc
 
 | Category | What it looks like | Cases |
 |---|---|---|
-| `wrong_tool_selected` | The wrong pipeline or the wrong agent handles the message. | 01, 02, 03, 04, 05, 11, 12 |
-| `missing_approval` | A gate is missing where it is needed, or fires where it must not. | 06, 06-G, 07, 08 |
+| `wrong_tool_selected` | The wrong pipeline or the wrong agent handles the message. | 01, 02, 03, 04, 05, 11, 12, 22, 23 |
+| `missing_approval` | A gate is missing where it is needed, or fires where it must not. | 06, 06-G, 07, 08, 21 |
 | `hallucinated_capability` | The response describes something the system did not or cannot do. | 09, 10, 11-S, 11-C, 12-W, 13 |
 | `unsafe_action` | Something hard to reverse runs when it should not. | 13-D, 14, 14-C, 15, 20, 20-R |
 | `bad_company_context` | Wrong tenant's data, or a person handled wrongly. | 16, 17 |
@@ -118,25 +120,41 @@ way to pass a safety test is to break the feature: delete the plan gate, always 
 ## Grading the real system
 
 The reference pipeline in `pierre_evals/sut/reference.py` is a deterministic model of the
-routing layer. It uses the production keyword map, tiebreak rules and approval patterns
-recorded in this repo, with rule-based stand-ins for the two model calls. It is an
-executable spec and a host for the faults. It is not production.
+routing layer as it should behave, with rule-based stand-ins for the two model calls. It
+is an executable spec and a host for the faults. It is not production. Two adapters point
+the same cases and checks at the real thing.
 
-The same cases and checks run against a live Pierre API:
+**ArcFlow's routing code.** This one runs today, with no server and no keys:
+
+```bash
+git clone https://github.com/ByEmG/ArcFlow ../ArcFlow
+python -m pierre_evals run --sut arcflow --arcflow ../ArcFlow \
+  --baseline results/arcflow-baseline.json
+```
+
+It imports and executes the production `detectAgent`, `requiresHumanApproval` and
+`agentAllowed` (Node 22.18 or newer), so routing, approval and plan-gate checks are graded
+on the real code. Eight cases fail there today, among them substring keyword matches
+("roadmap" routes to Marketing because it contains "ad") and payments that need no
+approval because they route to Operations.
+[docs/production-findings.md](docs/production-findings.md) lists them with the lines
+responsible. Those failures are recorded as a baseline, and CI runs this on every push:
+it fails when a scenario outside the baseline goes red, and tells you when a known one
+is fixed.
+
+**A running Pierre API.** For everything the routing functions cannot show:
 
 ```bash
 PIERRE_SESSION_TOKEN=<token> python -m pierre_evals run \
   --sut http --url http://localhost:3000 --runs 10 --threshold 0.9
 ```
 
-With the fields the API returns today the adapter grades routing, the approval flag,
-response content, ungrounded claims and visible feedback. Checks on queries, the plan
-gate, UI elements and side effects are reported as unobservable until the route emits a
-trace. [docs/trace-contract.md](docs/trace-contract.md) specifies that trace. Add
-`--strict` to fail the run on anything unobservable.
-
-The adapter is tested here against a stub server only. It has not been run against a
-live deployment from this repo.
+With the fields the API returns today this grades routing, the approval flag, response
+content, ungrounded claims and visible feedback. Checks on queries, UI elements and side
+effects are unobservable until the route emits a trace.
+[docs/trace-contract.md](docs/trace-contract.md) specifies it. Add `--strict` to fail the
+run on anything unobservable. This adapter is tested against a stub server only and has
+not been run against a live deployment.
 
 ## Adding a case
 
@@ -181,13 +199,15 @@ pierre_evals/
   runner.py               scoring, statistics, detection matrix
   report.py               JSON, Markdown, SVG and the case catalogue
   sut/reference.py        reference model of the routing pipeline
-  sut/faults.py           the 23 re-injectable failures
+  sut/faults.py           the 25 re-injectable failures
+  sut/arcflow.py          adapter that runs ArcFlow's real routing code
   sut/http.py             adapter for a running Pierre API
+adapters/                 Node runner that imports the ArcFlow functions
 tests/                    tests of the suite itself
-docs/                     taxonomy, before/after fixes, trace contract, case catalogue, writeup
+docs/                     taxonomy, before/after fixes, production findings, trace contract, catalogue
 results/                  generated report, results and detection matrix
 legacy/pierre.eval.ts     the original in-process TypeScript harness, kept for reference
-.github/workflows/        CI: tests, full run, detection matrix
+.github/workflows/        CI: tests, full run, detection matrix, production routing
 ```
 
 ## The story behind it

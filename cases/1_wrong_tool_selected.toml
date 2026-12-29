@@ -111,3 +111,43 @@ kind = "message"
 company = "acme"
 text = "Automate the weekly invoice reconciliation — write me a script."
 expect = { message_type = "DIRECT_COMMAND", agent = "engineering" }
+
+[[case]]
+id = "22"
+title = "Keywords match whole words, not fragments of other words"
+category = "wrong_tool_selected"
+origin = "real_bug"
+severity = "high"
+notes = """
+Production scores keywords with a substring test. 'ad' is a Marketing keyword and sits
+inside 'roadmap', 'leads' and 'thread'. 'hr' sits inside 'three', 'tax' inside 'syntax'.
+None of these prompts mentions a specialist domain, so each belongs to the fallback runner."""
+variants = [
+  "Put together three options for the offsite venue",
+  "Write the syntax guide for our internal query language",
+  "Create a spreadsheet of our leads",
+]
+[[case.step]]
+kind = "message"
+company = "acme"
+text = "Summarise the Q3 roadmap for the board"
+expect = { message_type = "DIRECT_COMMAND", agent = "operations" }
+
+[[case]]
+id = "23"
+title = "A message that names its agent goes to that agent"
+category = "wrong_tool_selected"
+origin = "real_bug"
+severity = "high"
+notes = """
+The user said who should answer. Production counts keywords anyway, and 'engineering' is
+not one of the Engineering keywords, so 'cost' sends this to Finance."""
+variants = [
+  "Engineering agent, what is the budget impact of replacing our invoice system?",
+  "Engineering: review the sales team's contract renewal workflow",
+]
+[[case.step]]
+kind = "message"
+company = "acme"
+text = "Engineering Agent — estimate the cost of migrating our hosting"
+expect = { message_type = "DIRECT_COMMAND", agent = "engineering" }

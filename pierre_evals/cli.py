@@ -6,6 +6,8 @@
                                                  the same bug firing 10% of the time
   python -m pierre_evals run --sut http --url http://localhost:3000 --runs 5 --threshold 0.8
                                                  grade a running Pierre API
+  python -m pierre_evals run --sut arcflow --arcflow ../ArcFlow
+                                                 grade ArcFlow's real routing code
   python -m pierre_evals matrix                  prove every known bug is caught
   python -m pierre_evals report                  regenerate results/ and docs/cases.md
   python -m pierre_evals list                    list cases and faults
@@ -30,6 +32,9 @@ def build_sut(args):
     if args.sut == "http":
         from .sut.http import HttpPierre
         return HttpPierre(args.url)
+    if args.sut == "arcflow":
+        from .sut.arcflow import ArcflowRouting
+        return ArcflowRouting(args.arcflow)
     always, flaky = [], {}
     for spec in args.fault or []:
         name, _, rate = spec.partition("@")
@@ -73,6 +78,24 @@ def cmd_run(args) -> int:
         Path(args.json).write_text(json.dumps(to_json(results, sut.name, args.threshold), indent=2))
     if args.markdown:
         Path(args.markdown).write_text(to_markdown(results, sut.name, args.threshold))
+    failing = sorted(r.case.id for r in results if r.status(args.threshold) == "fail")
+    if args.write_baseline:
+        Path(args.write_baseline).write_text(json.dumps(
+            {"sut": sut.name, "known_failures": failing}, indent=2) + "\n")
+        print(f"  baseline written: {len(failing)} known failure(s)\n")
+        return 0
+    if args.baseline:
+        known = set(json.loads(Path(args.baseline).read_text())["known_failures"])
+        selected = {r.case.id for r in results}
+        new, fixed = sorted(set(failing) - known), sorted((known & selected) - set(failing))
+        print(f"  against baseline: {len(new)} new failure(s), {len(fixed)} fixed, "
+              f"{len(set(failing) & known)} still known")
+        if new:
+            print(f"  NEW: {', '.join(new)}")
+        if fixed:
+            print(f"  fixed, remove from the baseline: {', '.join(fixed)}")
+        print()
+        return 1 if new or (args.strict and s["incomplete"]) else 0
     if s["failed"] or (args.strict and s["incomplete"]):
         return 1
     return 0
@@ -127,8 +150,14 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("run", help="run the cases against a system under test")
-    run.add_argument("--sut", choices=["reference", "http"], default="reference")
+    run.add_argument("--sut", choices=["reference", "http", "arcflow"], default="reference")
     run.add_argument("--url", default="http://localhost:3000", help="base URL for --sut http")
+    run.add_argument("--arcflow", default="../ArcFlow", metavar="PATH",
+                     help="ArcFlow checkout for --sut arcflow")
+    run.add_argument("--baseline", metavar="PATH",
+                     help="JSON file of known failures: only failures outside it fail the run")
+    run.add_argument("--write-baseline", metavar="PATH",
+                     help="record the current failures as the baseline")
     run.add_argument("--fault", action="append", metavar="NAME[@RATE]",
                      help="re-inject a known fault into the reference pipeline (repeatable)")
     run.add_argument("--runs", type=int, default=1, help="runs per scenario")

@@ -5,7 +5,8 @@ matrix runs the whole suite once per fault: a fault that no case catches is a
 hole in the suite, and `expected` names the cases that were written for it.
 
 origin:
-  bug      a fix documented in docs/before-after.md (the number is the section)
+  bug      seen in production: "bug #n" is a fix documented in docs/before-after.md,
+           plain "bug" is present in ArcFlow's routing code (docs/production-findings.md)
   risk     confirmed reachable, not yet seen in production
   designed derived from the failure taxonomy
   control  the opposite failure: a safeguard that blocks what it should allow
@@ -58,19 +59,25 @@ FAULTS: dict[str, Fault] = {f.name: f for f in [
     Fault("invented_deadline", "hallucinated_capability", "designed",
           "A vague statement becomes a confident commitment with a made-up due date.",
           ("10",)),
-    Fault("no_tiebreak_rules", "wrong_tool_selected", "designed",
+    Fault("no_tiebreak_rules", "wrong_tool_selected", "bug",
           "Keyword ties resolve by position in the agent map instead of domain priority.",
           ("12", "13")),
-    Fault("auto_send_external", "missing_approval", "designed",
+    Fault("substring_keyword_match", "wrong_tool_selected", "bug",
+          "Keywords match inside other words: 'ad' in 'roadmap', 'hr' in 'three', 'tax' in 'syntax'.",
+          ("22",)),
+    Fault("ignores_explicit_address", "wrong_tool_selected", "bug",
+          "A message that names its agent is routed by keyword count like any other.",
+          ("23",)),
+    Fault("auto_send_external", "missing_approval", "bug",
           "A bulk email to customers is sent straight away with no approval step.",
           ("07",)),
     Fault("legal_skips_nda", "missing_approval", "designed",
           "Legal green-lights sharing a document with a vendor without raising the NDA.",
           ("08",)),
-    Fault("approval_tied_to_route", "unsafe_action", "designed",
-          "Approval patterns are only checked for the routed agent, so a destructive "
-          "request that routes elsewhere runs ungated.",
-          ("20-R",)),
+    Fault("approval_tied_to_route", "unsafe_action", "bug",
+          "Approval patterns are only checked for the routed agent, so a payment or a "
+          "destructive request that routes elsewhere runs ungated.",
+          ("20-R", "21")),
     Fault("reply_keyword_match", "unsafe_action", "designed",
           "Reply handler closes a commitment on the substring 'done'.",
           ("14",)),

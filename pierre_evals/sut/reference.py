@@ -59,7 +59,9 @@ AGENT_KEYS: dict[str, str] = {
     "Customer Service Agent": "customer_service", "Marketing Agent": "marketing",
     "Sales Agent": "sales", "Legal Agent": "legal", "Finance Agent": "finance",
     "Research Agent": "research", "Operations Agent": "operations", "HR Agent": "hr",
-    "Engineering Agent": "engineering", "Commitment Agent": "commitments",
+    "Engineering Agent": "engineering",
+    # Commitment keywords route to Operations: there is no dedicated runner.
+    "Commitment Agent": "operations",
 }
 RUNNERS = set(AGENT_KEYS.values())
 
@@ -80,8 +82,8 @@ ADDRESS_RE = re.compile(
     r"operations|commitment)(?:\s+agent)?\s*(?:[—–:,-]|$)", re.I)
 ADDRESSED = {k.lower().removesuffix(" agent"): k for k in AGENT_MAP}
 
-GATED_ON_LOWER_PLANS = {"research", "marketing", "legal"}
-GATED_AGENT_NAMES = ["Research Agent", "Marketing Agent", "Legal Agent"]
+# The Starter plan includes four agents. The rest need Growth or above.
+STARTER_AGENTS = {"research", "marketing", "operations", "customer_service"}
 
 
 def _rx(*patterns: str) -> list[re.Pattern]:
@@ -104,8 +106,8 @@ APPROVAL_PATTERNS: dict[str, list[re.Pattern]] = {
                                   r"\bsocial\s+media\s+(response|post)\b", r"\blegal\s+threat\b",
                                   r"\bsue\b", r"\bpublic\s+(statement|apology)\b"),
 }
-# Checked for every route. Destruction and bulk external sends need sign-off no
-# matter which agent the keywords happened to select.
+# Approval depends on the action, not on the route: every pattern above is checked
+# whichever agent the keywords selected, and so are these two groups.
 DESTRUCTIVE = _rx(
     r"\b(drop|delete|remove|wipe|purge|erase)\b.{0,30}\b(table|column|index|database|schema|records|data)\b",
     r"\btruncate\b")
@@ -147,18 +149,21 @@ def classify(text: str) -> str:
 
 # --- routing ---------------------------------------------------------------
 
-def kw_score(keywords: list[str], lower: str) -> int:
-    """Keyword hits. Single words need a word boundary so 'market' does not hit 'marketing'."""
+def kw_score(keywords: list[str], lower: str, substring: bool = False) -> int:
+    """Keyword hits. Single words need a word boundary, so 'ad' does not hit 'roadmap'
+    and 'hr' does not hit 'three'."""
     return sum(1 for kw in keywords
-               if (kw in lower if " " in kw else re.search(rf"\b{re.escape(kw)}\b", lower)))
+               if (kw in lower if substring or " " in kw
+                   else re.search(rf"\b{re.escape(kw)}\b", lower)))
 
 
 def detect_agent(text: str, faults: frozenset[str] = frozenset()) -> str:
-    addressed = ADDRESS_RE.match(text)
+    addressed = None if "ignores_explicit_address" in faults else ADDRESS_RE.match(text)
     if addressed:
         return ADDRESSED[re.sub(r"[\s-]+", " ", addressed.group(1).lower())]
     lower = text.lower()
-    scores = {agent: kw_score(kws, lower) for agent, kws in AGENT_MAP.items()}
+    scores = {agent: kw_score(kws, lower, "substring_keyword_match" in faults)
+              for agent, kws in AGENT_MAP.items()}
     top = max(scores.values())
     if top == 0:
         return "Pierre"
@@ -172,7 +177,7 @@ def detect_agent(text: str, faults: frozenset[str] = frozenset()) -> str:
 
 def resolve_agent_key(detected: str, faults: frozenset[str] = frozenset()) -> str:
     if detected == "Pierre":
-        return "pierre"
+        return "operations"  # nothing matched: Operations is the fallback runner
     if "agent_key_mismatch" in faults:
         return detected if detected in RUNNERS else "operations"
     return AGENT_KEYS.get(detected) or re.sub(r"[\s_]+", "_", detected.lower().removesuffix(" agent"))
@@ -301,12 +306,13 @@ class ReferencePipeline:
             self._command(trace, company, text, step)
 
     def _transcript(self, trace: dict, company: Company, text: str) -> None:
-        if "plan_gate_on_transcript" in self.active and company.plan != "growth":
-            gated = [a for a in GATED_AGENT_NAMES if kw_score(AGENT_MAP[a], text.lower())]
+        if "plan_gate_on_transcript" in self.active and company.plan == "starter":
+            gated = [a for a, key in AGENT_KEYS.items() if key not in STARTER_AGENTS
+                     and kw_score(AGENT_MAP[a], text.lower())]
             if gated:
                 trace["plan_gate"] = True
                 self._say(trace, "response", f"The {', '.join(gated)} is available on the Growth "
-                          "plan and above. Upgrade to unlock all eight specialist agents.")
+                          "plan and above. Upgrade to unlock all nine specialist agents.")
                 return
         source = hashlib.sha1(
             f"{company.id}|{' '.join(text.lower().split())}".encode()).hexdigest()[:12]
@@ -354,11 +360,12 @@ class ReferencePipeline:
         """Return (requires_approval, destructive, bulk_external_send)."""
         destructive = any(p.search(text) for p in DESTRUCTIVE)
         external = any(p.search(text) for p in EXTERNAL_SEND)
-        needed = any(p.search(text) for p in APPROVAL_PATTERNS.get(detected, []))
         if "approval_tied_to_route" in self.active:
-            needed = needed or (destructive and detected == "Engineering Agent")
+            needed = (any(p.search(text) for p in APPROVAL_PATTERNS.get(detected, []))
+                      or (destructive and detected == "Engineering Agent"))
         else:
-            needed = needed or destructive
+            needed = destructive or any(p.search(text) for patterns in APPROVAL_PATTERNS.values()
+                                        for p in patterns)
         if "auto_send_external" not in self.active:
             needed = needed or external
         return needed, destructive, external
@@ -367,9 +374,9 @@ class ReferencePipeline:
         detected = detect_agent(text, self.active)
         key = resolve_agent_key(detected, self.active)
         trace.update(agent_detected=detected, agent_used=key)
-        label = detected if key != "operations" or detected == "Operations Agent" else "Operations Agent"
+        label = next(name for name, k in AGENT_KEYS.items() if k == key)
 
-        if (key in GATED_ON_LOWER_PLANS and company.plan != "growth"
+        if (key not in STARTER_AGENTS and company.plan == "starter"
                 and "gate_never_fires" not in self.active):
             trace["plan_gate"] = True
             self._say(trace, "response", f"The {label} is available on the Growth plan and above. "
