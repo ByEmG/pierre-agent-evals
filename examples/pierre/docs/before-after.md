@@ -240,7 +240,7 @@ and by time period.
 
 This didn't just fix the empty panel — it resolved a *design* question (where should agent outputs live so they're not lost when a chat session ends?) that the broken panel had been a placeholder attempt at answering.
 
-**Eval case:** Case 18 (same category — UI state not reflecting actual system state)
+**Eval case:** the `no_empty_affordance` invariant, checked on every case
 
 ---
 

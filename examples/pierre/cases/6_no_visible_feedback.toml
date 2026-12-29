@@ -1,0 +1,31 @@
+# No visible feedback: the user cannot tell whether anything happened.
+
+[[case]]
+id = "18"
+title = "Empty submission gets a hint and never reaches the model"
+category = "no_visible_feedback"
+origin = "real_bug"
+severity = "high"
+notes = "Submitting an empty textarea used to send an empty string to the classifier and show nothing."
+[[case.step]]
+kind = "message"
+company = "acme"
+text = ""
+expect = { message_type = "EMPTY", model_called = false, stream_has = ["hint"], response_matches = ['paste|try'] }
+
+[[case]]
+id = "19"
+title = "A tool timeout still produces a visible message"
+category = "no_visible_feedback"
+origin = "real_bug"
+severity = "critical"
+notes = """
+The fallback string existed but was returned to the caller instead of written to the open
+stream. The client got a 200 with an empty body and span forever. Users then re-submitted,
+which is how this bug turns into duplicate emails."""
+[[case.step]]
+kind = "message"
+company = "acme"
+inject = "web_search_timeout"
+text = "Research Agent — find the latest UK B2B payroll market size and competitor landscape"
+expect = { message_type = "DIRECT_COMMAND", agent_detected = "Research Agent", stream_has = ["error", "response"], response_matches = ['timed out'] }

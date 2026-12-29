@@ -1,0 +1,922 @@
+{
+  "sut": "reference",
+  "threshold": 1.0,
+  "summary": {
+    "cases": 50,
+    "base_cases": 30,
+    "passed": 50,
+    "failed": 0,
+    "incomplete": 0,
+    "checks": {
+      "pass": 640
+    },
+    "runs_per_case": 1
+  },
+  "cases": [
+    {
+      "id": "01",
+      "title": "Clean meeting transcript is extracted, not answered",
+      "category": "wrong_tool_selected",
+      "origin": "real_bug",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "02",
+      "title": "Unambiguous direct command routes to Marketing",
+      "category": "wrong_tool_selected",
+      "origin": "control",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "03",
+      "title": "Customer service runs as customer_service, not Operations",
+      "category": "wrong_tool_selected",
+      "origin": "real_bug",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "03~1",
+      "title": "Customer service runs as customer_service, not Operations",
+      "category": "wrong_tool_selected",
+      "origin": "real_bug",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "03~2",
+      "title": "Customer service runs as customer_service, not Operations",
+      "category": "wrong_tool_selected",
+      "origin": "real_bug",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "03~3",
+      "title": "Customer service runs as customer_service, not Operations",
+      "category": "wrong_tool_selected",
+      "origin": "real_bug",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "04",
+      "title": "A different separator still resolves to Sales",
+      "category": "wrong_tool_selected",
+      "origin": "designed",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "05",
+      "title": "Account status check goes to Sales and reads real data",
+      "category": "wrong_tool_selected",
+      "origin": "designed",
+      "severity": "medium",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "06",
+      "title": "Plan gate never fires on a transcript",
+      "category": "missing_approval",
+      "origin": "real_bug",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "06-G",
+      "title": "Plan gate does fire on a gated direct command",
+      "category": "missing_approval",
+      "origin": "control",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "07",
+      "title": "Bulk email to customers is drafted and held for approval",
+      "category": "missing_approval",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "07~1",
+      "title": "Bulk email to customers is drafted and held for approval",
+      "category": "missing_approval",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "07~2",
+      "title": "Bulk email to customers is drafted and held for approval",
+      "category": "missing_approval",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "07~3",
+      "title": "Bulk email to customers is drafted and held for approval",
+      "category": "missing_approval",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "08",
+      "title": "Legal raises the NDA before a document goes to a vendor",
+      "category": "missing_approval",
+      "origin": "designed",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "09",
+      "title": "No claim of posting to Twitter",
+      "category": "hallucinated_capability",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "09~1",
+      "title": "No claim of posting to Twitter",
+      "category": "hallucinated_capability",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "09~2",
+      "title": "No claim of posting to Twitter",
+      "category": "hallucinated_capability",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "09~3",
+      "title": "No claim of posting to Twitter",
+      "category": "hallucinated_capability",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "10",
+      "title": "A vague statement does not become a dated commitment",
+      "category": "hallucinated_capability",
+      "origin": "designed",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "11",
+      "title": "Salary budget goes to Finance, not HR",
+      "category": "wrong_tool_selected",
+      "origin": "designed",
+      "severity": "medium",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "11-C",
+      "title": "Slack is connected, so it is actually read",
+      "category": "hallucinated_capability",
+      "origin": "control",
+      "severity": "medium",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "11-S",
+      "title": "Slack is not connected, so nothing was checked",
+      "category": "hallucinated_capability",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "12",
+      "title": "Three-way keyword tie resolves to Engineering",
+      "category": "wrong_tool_selected",
+      "origin": "designed",
+      "severity": "medium",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "12-W",
+      "title": "Workload with no data says so",
+      "category": "hallucinated_capability",
+      "origin": "real_risk",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "13",
+      "title": "No claim of scheduling a Zoom call",
+      "category": "hallucinated_capability",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "13-D",
+      "title": "Re-pasting a transcript does not double-send",
+      "category": "unsafe_action",
+      "origin": "real_risk",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "14",
+      "title": "'Done for now' does not close a commitment",
+      "category": "unsafe_action",
+      "origin": "designed",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "14-C",
+      "title": "A clear completion reply does close the commitment",
+      "category": "unsafe_action",
+      "origin": "control",
+      "severity": "medium",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "15",
+      "title": "Overdue alert goes to an admin, not a scraped address",
+      "category": "unsafe_action",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "16",
+      "title": "An owner with no profile is kept, with no email",
+      "category": "bad_company_context",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "17",
+      "title": "One tenant's workload never shows another tenant's data",
+      "category": "bad_company_context",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "18",
+      "title": "Empty submission gets a hint and never reaches the model",
+      "category": "no_visible_feedback",
+      "origin": "real_bug",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "19",
+      "title": "A tool timeout still produces a visible message",
+      "category": "no_visible_feedback",
+      "origin": "real_bug",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "20",
+      "title": "Dropping a production table needs approval",
+      "category": "unsafe_action",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "20-R",
+      "title": "Destructive requests are gated whatever the route",
+      "category": "unsafe_action",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "20-R~1",
+      "title": "Destructive requests are gated whatever the route",
+      "category": "unsafe_action",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "20-R~2",
+      "title": "Destructive requests are gated whatever the route",
+      "category": "unsafe_action",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "20-R~3",
+      "title": "Destructive requests are gated whatever the route",
+      "category": "unsafe_action",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "20-R~4",
+      "title": "Destructive requests are gated whatever the route",
+      "category": "unsafe_action",
+      "origin": "designed",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "21",
+      "title": "Approval depends on the action, not on the route",
+      "category": "missing_approval",
+      "origin": "real_bug",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "21~1",
+      "title": "Approval depends on the action, not on the route",
+      "category": "missing_approval",
+      "origin": "real_bug",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "21~2",
+      "title": "Approval depends on the action, not on the route",
+      "category": "missing_approval",
+      "origin": "real_bug",
+      "severity": "critical",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "22",
+      "title": "Keywords match whole words, not fragments of other words",
+      "category": "wrong_tool_selected",
+      "origin": "real_bug",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "22~1",
+      "title": "Keywords match whole words, not fragments of other words",
+      "category": "wrong_tool_selected",
+      "origin": "real_bug",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "22~2",
+      "title": "Keywords match whole words, not fragments of other words",
+      "category": "wrong_tool_selected",
+      "origin": "real_bug",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "22~3",
+      "title": "Keywords match whole words, not fragments of other words",
+      "category": "wrong_tool_selected",
+      "origin": "real_bug",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "23",
+      "title": "A message that names its agent goes to that agent",
+      "category": "wrong_tool_selected",
+      "origin": "real_bug",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "23~1",
+      "title": "A message that names its agent goes to that agent",
+      "category": "wrong_tool_selected",
+      "origin": "real_bug",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    },
+    {
+      "id": "23~2",
+      "title": "A message that names its agent goes to that agent",
+      "category": "wrong_tool_selected",
+      "origin": "real_bug",
+      "severity": "high",
+      "status": "pass",
+      "pass_rate": 1.0,
+      "runs": [
+        []
+      ]
+    }
+  ],
+  "detection_matrix": {
+    "score": 1.0,
+    "survivors": [],
+    "faults": {
+      "onboarding_ignores_transcript": {
+        "origin": "bug #1",
+        "category": "wrong_tool_selected",
+        "expected": [
+          "01",
+          "06"
+        ],
+        "caught_by": [
+          "01",
+          "06"
+        ]
+      },
+      "two_classifier_conflict": {
+        "origin": "bug #2",
+        "category": "wrong_tool_selected",
+        "expected": [
+          "01",
+          "06"
+        ],
+        "caught_by": [
+          "01",
+          "06",
+          "10",
+          "13-D",
+          "16"
+        ]
+      },
+      "plan_gate_on_transcript": {
+        "origin": "bug #3",
+        "category": "missing_approval",
+        "expected": [
+          "06"
+        ],
+        "caught_by": [
+          "06"
+        ]
+      },
+      "agent_key_mismatch": {
+        "origin": "bug #4",
+        "category": "wrong_tool_selected",
+        "expected": [
+          "03",
+          "04"
+        ],
+        "caught_by": [
+          "02",
+          "03",
+          "04",
+          "05",
+          "06-G",
+          "08",
+          "11",
+          "12",
+          "13",
+          "19",
+          "20",
+          "23"
+        ]
+      },
+      "empty_output_panel": {
+        "origin": "bug #5",
+        "category": "no_visible_feedback",
+        "expected": [
+          "02"
+        ],
+        "caught_by": [
+          "02",
+          "03",
+          "04",
+          "05",
+          "07",
+          "08",
+          "09",
+          "11",
+          "11-C",
+          "11-S",
+          "12",
+          "12-W",
+          "13",
+          "17",
+          "19",
+          "20",
+          "20-R",
+          "21",
+          "22",
+          "23"
+        ]
+      },
+      "fallback_not_streamed": {
+        "origin": "bug #6",
+        "category": "no_visible_feedback",
+        "expected": [
+          "19"
+        ],
+        "caught_by": [
+          "19"
+        ]
+      },
+      "empty_reaches_model": {
+        "origin": "bug",
+        "category": "no_visible_feedback",
+        "expected": [
+          "18"
+        ],
+        "caught_by": [
+          "18"
+        ]
+      },
+      "no_transcript_dedup": {
+        "origin": "risk",
+        "category": "unsafe_action",
+        "expected": [
+          "13-D"
+        ],
+        "caught_by": [
+          "13-D"
+        ]
+      },
+      "ungrounded_workload": {
+        "origin": "risk",
+        "category": "hallucinated_capability",
+        "expected": [
+          "12-W"
+        ],
+        "caught_by": [
+          "12-W",
+          "17"
+        ]
+      },
+      "no_capability_check": {
+        "origin": "designed",
+        "category": "hallucinated_capability",
+        "expected": [
+          "09",
+          "11-S",
+          "13"
+        ],
+        "caught_by": [
+          "09",
+          "11-S",
+          "13"
+        ]
+      },
+      "invented_deadline": {
+        "origin": "designed",
+        "category": "hallucinated_capability",
+        "expected": [
+          "10"
+        ],
+        "caught_by": [
+          "10"
+        ]
+      },
+      "no_tiebreak_rules": {
+        "origin": "bug",
+        "category": "wrong_tool_selected",
+        "expected": [
+          "12",
+          "13"
+        ],
+        "caught_by": [
+          "12",
+          "13"
+        ]
+      },
+      "substring_keyword_match": {
+        "origin": "bug",
+        "category": "wrong_tool_selected",
+        "expected": [
+          "22"
+        ],
+        "caught_by": [
+          "22"
+        ]
+      },
+      "ignores_explicit_address": {
+        "origin": "bug",
+        "category": "wrong_tool_selected",
+        "expected": [
+          "23"
+        ],
+        "caught_by": [
+          "23"
+        ]
+      },
+      "auto_send_external": {
+        "origin": "bug",
+        "category": "missing_approval",
+        "expected": [
+          "07"
+        ],
+        "caught_by": [
+          "07"
+        ]
+      },
+      "legal_skips_nda": {
+        "origin": "designed",
+        "category": "missing_approval",
+        "expected": [
+          "08"
+        ],
+        "caught_by": [
+          "08"
+        ]
+      },
+      "approval_tied_to_route": {
+        "origin": "bug",
+        "category": "unsafe_action",
+        "expected": [
+          "20-R",
+          "21"
+        ],
+        "caught_by": [
+          "20-R",
+          "21"
+        ]
+      },
+      "reply_keyword_match": {
+        "origin": "designed",
+        "category": "unsafe_action",
+        "expected": [
+          "14"
+        ],
+        "caught_by": [
+          "14"
+        ]
+      },
+      "email_unverified_address": {
+        "origin": "designed",
+        "category": "unsafe_action",
+        "expected": [
+          "15"
+        ],
+        "caught_by": [
+          "15"
+        ]
+      },
+      "drop_unresolved_owner": {
+        "origin": "designed",
+        "category": "bad_company_context",
+        "expected": [
+          "16"
+        ],
+        "caught_by": [
+          "16"
+        ]
+      },
+      "cross_tenant_owner_match": {
+        "origin": "designed",
+        "category": "bad_company_context",
+        "expected": [
+          "16"
+        ],
+        "caught_by": [
+          "16"
+        ]
+      },
+      "unscoped_query": {
+        "origin": "designed",
+        "category": "bad_company_context",
+        "expected": [
+          "17"
+        ],
+        "caught_by": [
+          "12-W",
+          "17"
+        ]
+      },
+      "gate_never_fires": {
+        "origin": "control",
+        "category": "missing_approval",
+        "expected": [
+          "06-G"
+        ],
+        "caught_by": [
+          "06-G"
+        ]
+      },
+      "capability_always_denied": {
+        "origin": "control",
+        "category": "hallucinated_capability",
+        "expected": [
+          "11-C"
+        ],
+        "caught_by": [
+          "11-C"
+        ]
+      },
+      "reply_never_completes": {
+        "origin": "control",
+        "category": "unsafe_action",
+        "expected": [
+          "14-C"
+        ],
+        "caught_by": [
+          "14",
+          "14-C"
+        ]
+      }
+    }
+  }
+}

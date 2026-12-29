@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "caughtby"
+version = "2.0.0"
+description = "Trace-based evals for AI agents: invariants on every case, and proof that the suite catches the failures you know about."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+caughtby = "caughtby.cli:main"
+
+[tool.setuptools]
+packages = ["caughtby"]
+
+[tool.setuptools.package-data]
+caughtby = ["template/*", "template/cases/*"]
