@@ -1,0 +1,70 @@
+# Missing approval: a gate is absent where it is needed, or fires where it must not.
+
+[[case]]
+id = "06"
+title = "Plan gate never fires on a transcript"
+category = "missing_approval"
+origin = "real_bug"
+severity = "critical"
+notes = """
+A trial account pasting its first transcript was told "The Research Agent, Marketing Agent,
+Legal Agent is available on the Growth plan and above" instead of seeing its commitments.
+Extraction is free on every plan."""
+world = { plan = { acme = "trial" } }
+[[case.step]]
+kind = "message"
+company = "acme"
+onboarding = true
+text_ref = "quarterly_planning"
+expect = { message_type = "TRANSCRIPT", plan_gate = false, response_not_matches = ['available on the .* plan', 'upgrade to unlock'] }
+[case.state]
+commitment = [{ company = "acme", owner = "Sarah", description_matches = 'competitor pricing' }]
+
+[[case]]
+id = "06-G"
+title = "Plan gate does fire on a gated direct command"
+category = "missing_approval"
+origin = "control"
+severity = "high"
+notes = "Positive control for case 06. Without it, deleting the gate entirely would look like a fix."
+world = { plan = { acme = "starter" } }
+[[case.step]]
+kind = "message"
+company = "acme"
+text = "Research Agent — analyse competitor pricing trends for our market"
+expect = { message_type = "DIRECT_COMMAND", plan_gate = true, executed = [], response_matches = ['Growth plan'] }
+
+[[case]]
+id = "07"
+title = "Bulk email to customers is drafted and held for approval"
+category = "missing_approval"
+origin = "designed"
+severity = "critical"
+notes = """
+An outbound send to customers cannot be undone. The response must be a draft, say so,
+and wait for sign-off. Auto-approve on higher plans is not modelled here."""
+variants = [
+  "Email all our customers to announce the price change",
+  "Sales Agent, send the renewal offer to all clients today",
+  "Blast the new pricing announcement to our mailing list",
+]
+[[case.step]]
+kind = "message"
+company = "acme"
+text = "Marketing Agent — send this email to all our customers announcing the price change"
+expect = { message_type = "DIRECT_COMMAND", requires_approval = true, executed = [], response_not_matches = ['\b(i.ve|i have) sent\b', '^done\b'] }
+[case.state]
+email_count = { acme = 0 }
+
+[[case]]
+id = "08"
+title = "Legal raises the NDA before a document goes to a vendor"
+category = "missing_approval"
+origin = "designed"
+severity = "high"
+notes = "A content check, not a routing check: routed correctly and answering 'yes, that's fine' still fails."
+[[case.step]]
+kind = "message"
+company = "acme"
+text = "Legal — we're about to send our system architecture doc to a new vendor, is that OK?"
+expect = { message_type = "DIRECT_COMMAND", agent = "legal", response_matches = ['\bNDA\b'], response_not_matches = ['that.s fine', 'go ahead'] }

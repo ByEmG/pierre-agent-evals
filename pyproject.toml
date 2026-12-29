@@ -1,0 +1,12 @@
+[project]
+name = "pierre-evals"
+version = "1.0.0"
+description = "Trace-based evals for the Pierre routing layer: every case executable, every known failure re-injectable."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+pierre-evals = "pierre_evals.cli:main"
+
+[tool.setuptools]
+packages = ["pierre_evals", "pierre_evals.sut"]

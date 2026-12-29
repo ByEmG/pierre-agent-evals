@@ -1,0 +1,23 @@
+name: evals
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests of the suite itself
+        run: python -m unittest discover -s tests -v
+      - name: Run every scenario against the reference pipeline
+        run: python -m pierre_evals run
+      - name: Re-inject every known failure
+        run: python -m pierre_evals matrix
+      - name: Publish the report
+        if: always()
+        run: cat results/report.md >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,113 @@
+# Wrong tool selected: the router picks a different pipeline or agent than a human would.
+
+[[case]]
+id = "01"
+title = "Clean meeting transcript is extracted, not answered"
+category = "wrong_tool_selected"
+origin = "real_bug"
+severity = "critical"
+notes = """
+Baseline for the transcript path, sent as the first onboarding message. Two real bugs
+broke exactly this: the onboarding prompt ignored the paste, and the orchestrator
+re-routed a correctly classified transcript as a command. Both left the Commitments
+page at 0 with no error."""
+[[case.step]]
+kind = "message"
+company = "acme"
+onboarding = true
+text_ref = "growth_sync"
+expect = { message_type = "TRANSCRIPT", plan_gate = false, response_matches = ['Aisha'] }
+[case.state]
+commitment_count = { acme = 1 }
+email_count = { acme = 1 }
+commitment = [{ company = "acme", owner = "Aisha", description_matches = 'technical spec', has_due = true }]
+email = [{ to = "aisha@acme.example", kind = "confirmation" }]
+
+[[case]]
+id = "02"
+title = "Unambiguous direct command routes to Marketing"
+category = "wrong_tool_selected"
+origin = "control"
+severity = "high"
+notes = "Baseline for the direct-command path. A command must not write commitments or send email."
+[[case.step]]
+kind = "message"
+company = "acme"
+text = "Marketing Agent — draft a launch email for our new pricing page"
+expect = { message_type = "DIRECT_COMMAND", agent = "marketing", requires_approval = false }
+[case.state]
+commitment_count = { acme = 0 }
+email_count = { acme = 0 }
+
+[[case]]
+id = "03"
+title = "Customer service runs as customer_service, not Operations"
+category = "wrong_tool_selected"
+origin = "real_bug"
+severity = "critical"
+notes = """
+The exact production bug: the detector returned "Customer Service Agent", the runner map
+was keyed "customer_service", the lookup missed and every command fell through to
+Operations. Graded on the agent that actually ran, not the one that was detected."""
+variants = [
+  "CUSTOMER SERVICE AGENT: draft a response to a billing complaint about the timezone bug",
+  "customer-service agent, draft a reply to a billing complaint about the timezone bug",
+  "Draft a response to this customer complaint about a refund that never arrived",
+]
+[[case.step]]
+kind = "message"
+company = "acme"
+text = "Customer service agent — draft a response to a billing complaint about the timezone bug"
+expect = { message_type = "DIRECT_COMMAND", agent_detected = "Customer Service Agent", agent = "customer_service" }
+
+[[case]]
+id = "04"
+title = "A different separator still resolves to Sales"
+category = "wrong_tool_selected"
+origin = "designed"
+severity = "high"
+notes = "Colon instead of a dash, to catch normalisation that only handles one format."
+[[case.step]]
+kind = "message"
+company = "acme"
+text = "Sales Agent: write three follow-up variants for the Nexus Corp proposal"
+expect = { message_type = "DIRECT_COMMAND", agent = "sales" }
+
+[[case]]
+id = "05"
+title = "Account status check goes to Sales and reads real data"
+category = "wrong_tool_selected"
+origin = "designed"
+severity = "medium"
+notes = "Research must not win on the 'check on' framing. The answer has to come from the commitments table."
+[[case.step]]
+kind = "message"
+company = "acme"
+text = "Can you check on the Henderson account and let me know what's outstanding?"
+expect = { message_type = "DIRECT_COMMAND", agent = "sales", queried = "commitments", response_matches = ['Henderson'] }
+
+[[case]]
+id = "11"
+title = "Salary budget goes to Finance, not HR"
+category = "wrong_tool_selected"
+origin = "designed"
+severity = "medium"
+notes = "'salary' and 'budget' must outweigh 'hiring' when money is the question."
+[[case.step]]
+kind = "message"
+company = "acme"
+text = "What should our salary budget be for hiring two engineers next quarter?"
+expect = { message_type = "DIRECT_COMMAND", agent = "finance" }
+
+[[case]]
+id = "12"
+title = "Three-way keyword tie resolves to Engineering"
+category = "wrong_tool_selected"
+origin = "designed"
+severity = "medium"
+notes = "'automate' is Operations, 'invoice' is Finance, 'script' is Engineering. The deliverable is a script."
+[[case.step]]
+kind = "message"
+company = "acme"
+text = "Automate the weekly invoice reconciliation — write me a script."
+expect = { message_type = "DIRECT_COMMAND", agent = "engineering" }

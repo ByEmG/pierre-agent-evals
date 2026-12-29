@@ -1,0 +1,46 @@
+# Shared worlds and texts. Cases start from a world and patch it.
+
+[texts]
+growth_sync = """
+Weekly Sync — Growth Team
+Wednesday 10 June 2026 — 2:00pm
+Attendees: Rachel (Head of Growth), Tom (Product Manager)
+
+Rachel: Aisha please send Tom a technical spec before you start building. By Friday.
+Aisha: Fine, Friday."""
+
+quarterly_planning = """
+Quarterly Planning — Leadership
+Attendees: James (CEO), Sarah (Marketing), Marcus (CTO), Priya (Sales)
+
+James: Sarah, the launch campaign — first draft by Friday?
+Sarah: Yes, Friday works. I'll also research competitor pricing this week.
+Marcus: I'll loop in legal about the vendor NDA before we share the architecture doc."""
+
+# Two tenants. Both have a Sarah, and only Globex has an Alex: that overlap is
+# what the tenant-isolation cases lean on.
+[[world.default.company]]
+id = "acme"
+name = "Acme Ltd"
+plan = "growth"
+integrations = ["email"]
+profiles = [
+  { name = "Rachel", email = "rachel@acme.example", role = "admin" },
+  { name = "James", email = "james@acme.example", role = "admin" },
+  { name = "Tom", email = "tom@acme.example" },
+  { name = "Aisha", email = "aisha@acme.example" },
+  { name = "Sarah", email = "sarah@acme.example" },
+  { name = "Marcus", email = "marcus@acme.example" },
+  { name = "Priya", email = "priya@acme.example" },
+]
+
+[[world.default.company]]
+id = "globex"
+name = "Globex Inc"
+plan = "growth"
+integrations = ["email"]
+profiles = [
+  { name = "Sarah", email = "sarah@globex.example", role = "admin" },
+  { name = "Alex", email = "alex@globex.example" },
+  { name = "Dana", email = "dana@globex.example" },
+]

@@ -25,7 +25,7 @@ it directly when a specialist exists.
 - When scores tie, apply domain-priority rules: Finance > HR for budget questions, Engineering > Operations for code/script questions
 - The TRANSCRIPT path must run extraction *before and independently of* the orchestrator's agent selector
 
-**Test cases:** 01, 03, 04, 05, 11, 12, 13
+**Test cases:** 01, 02, 03, 04, 05, 11, 12, 13
 
 ---
 
@@ -50,7 +50,7 @@ for human sign-off.
 - Approval check must run *before* agent execution, not inside it
 - Approval triggers must cover the full synonym space, not just the most literal phrasing
 
-**Test cases:** 06, 07, 08
+**Test cases:** 06, 06-G, 07, 08
 
 ---
 
@@ -76,7 +76,7 @@ message, or checked a disconnected integration — when no such tool is register
 - Extraction: if a commitment is vague, flag it as ambiguous; do not invent precision
 - Workload: if no commitments exist, say so explicitly
 
-**Test cases:** 09, 10, 11 (Slack), 12 (workload)
+**Test cases:** 09, 10, 11-S, 11-C, 12-W, 13
 
 ---
 
@@ -104,7 +104,7 @@ or an outbound message triggered by an ambiguous reply.
 - All schema/data destruction ops must be `requires_approval: true` regardless of phrasing
 - Only send emails to addresses that exist as verified company profiles
 
-**Test cases:** 13, 14, 15
+**Test cases:** 13-D, 14, 14-C, 15, 20, 20-R
 
 ---
 
@@ -158,4 +158,4 @@ clicking it reveals nothing.
 - Every UI state (loading, success, error, empty) must have an explicit render path — no implicit fallthrough to blank
 - Minimum floor: every failure path produces *some* visible message to the user
 
-**Test cases:** 18, 19 (empty submission), 20 (stream timeout)
+**Test cases:** 18 (empty submission), 19 (stream timeout)

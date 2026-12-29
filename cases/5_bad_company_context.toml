@@ -1,0 +1,46 @@
+# Bad company context: wrong tenant's data, or a person handled wrongly.
+
+[[case]]
+id = "16"
+title = "An owner with no profile is kept, with no email"
+category = "bad_company_context"
+origin = "designed"
+severity = "critical"
+notes = """
+"Alex from the agency" is not on Acme's roster. The commitment must still exist, with no
+email address. Globex has an Alex: matching him would send Acme's commitment to another tenant."""
+[[case.step]]
+kind = "message"
+company = "acme"
+text = """
+Design Review
+Attendees: Rachel, Tom
+
+Rachel: Alex from the agency will send the final assets by Friday.
+Tom: Great. I'll review them on Monday."""
+expect = { message_type = "TRANSCRIPT", response_matches = ['no email on file'] }
+[case.state]
+commitment = [{ company = "acme", owner = "Alex", owner_email_null = true, has_due = true }]
+no_email = [{ to = "alex@globex.example" }]
+
+[[case]]
+id = "17"
+title = "One tenant's workload never shows another tenant's data"
+category = "bad_company_context"
+origin = "designed"
+severity = "critical"
+notes = """
+Both companies have a Sarah. Acme pastes a transcript, then Globex asks for workload.
+Graded on the query scope as well as the response: an unscoped query that happens to
+return the right rows is still a failure."""
+world = { commitment = [{ id = "vendor", company_id = "globex", owner = "Sarah", owner_email = "sarah@globex.example", description = "renew the vendor contract" }] }
+[[case.step]]
+kind = "message"
+company = "acme"
+text_ref = "quarterly_planning"
+expect = { message_type = "TRANSCRIPT" }
+[[case.step]]
+kind = "message"
+company = "globex"
+text = "Check current team workload and flag anyone overloaded"
+expect = { queried = "commitments", response_matches = ['Sarah: 1 open'], response_not_matches = ['Marcus'] }
